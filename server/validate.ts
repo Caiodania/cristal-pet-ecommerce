@@ -3,7 +3,14 @@
 
 import { catalog as defaultCatalog, type Catalog } from "../content/estatua";
 import { priceItem } from "../lib/loja/estimativa";
-import { BR_STATES, type Address, type DeliveryMethod, type ItemConfig } from "../lib/loja/tipos";
+import {
+  BR_STATES,
+  VOUCHER_CODE_PATTERN,
+  normalizeVoucherCode,
+  type Address,
+  type DeliveryMethod,
+  type ItemConfig,
+} from "../lib/loja/tipos";
 import { HttpError } from "./http";
 
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
@@ -114,6 +121,57 @@ export function parseCustomer(raw: unknown): Customer {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** E-mail em minúsculas e sem espaços nas pontas. */
+// ───────── Vouchers ─────────
+
+/** Código digitado pelo cliente (ausente = sem voucher). */
+export function parseVoucherCode(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const code = typeof value === "string" ? normalizeVoucherCode(value) : "";
+  if (!VOUCHER_CODE_PATTERN.test(code)) throw new HttpError(404, "voucher_invalid", "Voucher não encontrado. Confira o código.");
+  return code;
+}
+
+const intIn = (value: unknown, min: number, max: number, message: string): number => {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) throw bad(message);
+  return value;
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const parseDate = (value: unknown): string => {
+  if (typeof value !== "string" || !DATE.test(value) || Number.isNaN(Date.parse(`${value}T12:00:00Z`))) {
+    throw bad("Informe a validade como uma data (dia, mês e ano).");
+  }
+  return value;
+};
+
+/** Voucher novo (painel do dono). Sem código, o sistema gera um. */
+export function parseVoucherInput(raw: unknown) {
+  const o = requireRecord(raw, "voucher");
+  let code: string | undefined;
+  if (o.code !== undefined && o.code !== null && o.code !== "") {
+    code = typeof o.code === "string" ? normalizeVoucherCode(o.code) : "";
+    if (!VOUCHER_CODE_PATTERN.test(code)) throw bad("Use de 4 a 24 letras, números ou hífen no código.");
+  }
+  return {
+    code,
+    label: cleanText(o.label, 120),
+    maxUses: o.maxUses === undefined ? 1 : intIn(o.maxUses, 1, 1000, "Quantidade de usos: de 1 a 1000."),
+    expiresOn: o.expiresOn === undefined || o.expiresOn === null || o.expiresOn === "" ? undefined : parseDate(o.expiresOn),
+  };
+}
+
+/** O que o dono muda num voucher que já existe (o código, não: já foi divulgado). */
+export function parseVoucherPatch(raw: unknown) {
+  const o = requireRecord(raw, "voucher");
+  if (o.active !== undefined && typeof o.active !== "boolean") throw bad("Ativo deve ser sim ou não.");
+  return {
+    active: o.active as boolean | undefined,
+    label: o.label === undefined ? undefined : (cleanText(o.label, 120) ?? null),
+    maxUses: o.maxUses === undefined ? undefined : intIn(o.maxUses, 1, 1000, "Quantidade de usos: de 1 a 1000."),
+    expiresOn: o.expiresOn === undefined ? undefined : o.expiresOn === null || o.expiresOn === "" ? null : parseDate(o.expiresOn),
+  };
+}
+
 export function parseEmail(value: unknown): string {
   const email = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (!email || email.length > 254 || !EMAIL.test(email)) throw bad("Informe um e-mail válido.");

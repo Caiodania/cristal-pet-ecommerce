@@ -7,15 +7,18 @@ import { Card } from "@/components/ui/Card";
 import { CheckboxField, TextAreaField, TextField } from "@/components/ui/Field";
 import { Alert, Loading } from "@/components/ui/Status";
 import { ArrowRightIcon, TrashIcon } from "@/components/ui/icons";
-import { productDetails, productLabel } from "@/lib/loja/produtos";
+import { asVoucherGift, productDetails, productLabel } from "@/lib/loja/produtos";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { LoginPrompt } from "@/components/conta/LoginPrompt";
 import { EMPTY_ENTREGA, EntregaForm, toAddress, validateEntrega, type EntregaErrors, type EntregaValues } from "./EntregaForm";
 import { useCart, useOrderHistory, type CartItem } from "@/lib/loja/carrinho";
 import { account, useAccount } from "@/lib/loja/conta";
-import { estimate, formatCents } from "@/lib/loja/estimativa";
+import { estimate, formatCents, formatInstallments } from "@/lib/loja/estimativa";
 import { fallbackMessage, orderMessage, whatsappUrl } from "@/lib/loja/pedido-whatsapp";
-import type { OrderDto } from "@/lib/loja/tipos";
+import type { OrderDto, VoucherCheckDto } from "@/lib/loja/tipos";
+import { promo } from "@/content/promocao";
+import { PromoNudge } from "./PromoNudge";
+import { VoucherField, type VoucherChoice } from "./VoucherField";
 
 // ───────── Item do carrinho ─────────
 
@@ -24,11 +27,17 @@ type Preview = { status: "loading" } | { status: "ok"; imageUrl?: string } | { s
 function CartItemRow({
   item,
   unitCents,
+  gift,
+  tag,
   onRemove,
   onGone,
 }: {
   item: CartItem;
   unitCents: number | null;
+  /** A escultura escolhida para o voucher: aparece em 10 cm, de graça. */
+  gift?: boolean;
+  /** O presente do voucher ou o desconto da promoção neste item. */
+  tag?: string;
   onRemove: () => void;
   onGone: (id: string) => void;
 }) {
@@ -59,7 +68,7 @@ function CartItemRow({
     };
   }, [item.previewId, item.id, onGone]);
 
-  const { options } = item;
+  const options = gift ? asVoucherGift(item.options) : item.options;
   return (
     <Card as="li" className="flex gap-4 sm:gap-6">
       <div className="size-24 shrink-0 overflow-hidden rounded-soft bg-pearl sm:size-32">
@@ -79,7 +88,10 @@ function CartItemRow({
         <p className="text-ink-soft">
           {productDetails(options)}
         </p>
-        <p className="font-semibold">{formatCents(unitCents)}</p>
+        <p className="font-semibold">{gift ? "Grátis" : formatCents(unitCents)}</p>
+        {tag && (
+          <p className="w-fit rounded-full bg-gold-mist px-3 py-0.5 text-sm font-bold text-gold-deep">{tag}</p>
+        )}
         {preview.status === "gone" && (
           <p role="alert" className="text-sm font-semibold text-danger">
             Esta prévia expirou. Remova o item e gere uma nova prévia.
@@ -104,6 +116,8 @@ function Sent({ order, token }: { order: OrderDto; token: string; items: CartIte
     items: order.items,
     estimateCents: order.estimateCents,
     trackUrl,
+    discountCents: order.discountCents,
+    voucherCode: order.voucherCode,
   });
   return (
     <div className="mx-auto grid max-w-2xl gap-6 text-center">
@@ -153,6 +167,9 @@ export function CartView() {
   const [failure, setFailure] = useState<{ message: string; offerFallback: boolean }>();
   const [gone, setGone] = useState<string[]>([]);
   const [sent, setSent] = useState<{ order: OrderDto; token: string; items: CartItem[] }>();
+  const [voucher, setVoucher] = useState<VoucherCheckDto>();
+  // qual escultura do carrinho vira a de 10 cm do voucher (id do item; sem escolha = a primeira)
+  const [voucherItemId, setVoucherItemId] = useState<string>();
   const formRef = useRef<HTMLFormElement>(null);
 
   const markGone = useCallback((id: string) => setGone((current) => (current.includes(id) ? current : [...current, id])), []);
@@ -184,7 +201,26 @@ export function CartView() {
     );
   }
 
-  const totals = estimate(cart.items.map((i) => i.options));
+  const sculptures = cart.items.filter((i) => i.options.productType !== "quadro");
+  const giftItem = voucher ? (sculptures.find((i) => i.id === voucherItemId) ?? sculptures[0]) : undefined;
+  const voucherIndex = giftItem ? cart.items.indexOf(giftItem) : undefined;
+  const totals = estimate(cart.items.map((i) => i.options), undefined, undefined, { voucherIndex });
+  const subtotal = totals.unitCents.every((u) => u !== null)
+    ? (totals.unitCents as number[]).reduce((sum, u) => sum + u, 0)
+    : null;
+  const tagOf = (index: number) =>
+    index === voucherIndex
+      ? "Presente do voucher: sai em 10 cm"
+      : totals.discountedIndexes.includes(index) && promo
+        ? `${promo.pct}% de desconto (2ª escultura)`
+        : undefined;
+  const voucherChoices: VoucherChoice[] = sculptures.map((i) => ({
+    id: i.id,
+    title: `${productLabel(i.options)} ${i.options.petName ? `de ${i.options.petName}` : "do seu pet"}`,
+    details: productDetails(i.options),
+  }));
+  // o que vai no pedido (e na mensagem de plano B): a escultura do voucher já em 10 cm
+  const orderItems = cart.items.map((i) => (i === giftItem ? asVoucherGift(i.options) : i.options));
 
   function validate(): Errors {
     const next: Errors = {};
@@ -211,6 +247,10 @@ export function CartView() {
       setFailure({ message: "Remova do carrinho os itens com a prévia expirada.", offerFallback: false });
       return;
     }
+    if (voucher && !giftItem) {
+      setFailure({ message: "O voucher vale uma escultura de 10 cm: adicione uma escultura ao carrinho ou remova o voucher.", offerFallback: false });
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -225,6 +265,8 @@ export function CartView() {
           notes: notes.trim() || undefined,
         },
         consent: true,
+        voucherCode: voucher?.code,
+        voucherPreviewId: giftItem?.previewId,
       });
       history.add({ code: order.code, token, createdAt: order.createdAt, itemCount: order.items.length });
       cart.clear();
@@ -232,8 +274,15 @@ export function CartView() {
     } catch (error) {
       if (error instanceof ApiError && error.code === "login_required") void account.refresh(); // sessão vencida: o carrinho pede o login
       const offline = !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+      // voucher recusado na hora do pedido (esgotou, venceu…): sai do carrinho e o total volta ao normal
+      const voucherRefused = error instanceof ApiError && error.code.startsWith("voucher_");
+      if (voucherRefused) setVoucher(undefined);
       setFailure({
-        message: error instanceof ApiError ? error.message : "Não foi possível enviar o pedido.",
+        message: error instanceof ApiError
+          ? voucherRefused
+            ? `${error.message} Tiramos o voucher do pedido: confira o total e envie de novo, se quiser.`
+            : error.message
+          : "Não foi possível enviar o pedido.",
         offerFallback: offline,
       });
     } finally {
@@ -243,12 +292,15 @@ export function CartView() {
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_24rem] lg:items-start">
+      <div className="grid gap-6">
       <ul className="grid gap-4" aria-label="Itens no carrinho">
         {cart.items.map((item, index) => (
           <CartItemRow
             key={item.id}
             item={item}
             unitCents={totals.unitCents[index] ?? null}
+            gift={index === voucherIndex}
+            tag={tagOf(index)}
             onRemove={() => cart.remove(item.id)}
             onGone={markGone}
           />
@@ -262,6 +314,11 @@ export function CartView() {
           </Button>
         </li>
       </ul>
+      <PromoNudge
+        paidSculptures={sculptures.length - (giftItem ? 1 : 0)}
+        discountCents={totals.discountCents}
+      />
+      </div>
 
       <form
         ref={formRef}
@@ -272,20 +329,45 @@ export function CartView() {
         <h2 className="font-display text-2xl font-extrabold">Enviar o pedido</h2>
 
         <div className="grid gap-1 border-b border-line pb-4">
-          {totals.discountCents > 0 && (
+          {totals.discountCents > 0 && subtotal !== null && (
             <p className="flex justify-between text-sm text-ink-soft">
-              <span>Desconto (2ª peça)</span>
-              <span>− {formatCents(totals.discountCents)}</span>
+              <span>Subtotal</span>
+              <span>{formatCents(subtotal)}</span>
+            </p>
+          )}
+          {voucher && giftItem && (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Escultura de 10 cm (voucher {voucher.code})</span>
+              <span className="whitespace-nowrap">Grátis</span>
+            </p>
+          )}
+          {totals.discountCents > 0 && (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Desconto da 2ª escultura{promo ? ` (${promo.pct}%)` : ""}</span>
+              <span className="whitespace-nowrap">− {formatCents(totals.discountCents)}</span>
             </p>
           )}
           <p className="flex justify-between text-lg">
-            <span>Valor estimado</span>
+            <span>Total</span>
             <strong>{formatCents(totals.totalCents)}</strong>
           </p>
           <p className="text-sm text-ink-soft">
-            O valor final e o pagamento são combinados com você no WhatsApp.
+            {totals.totalCents === 0
+              ? "Pedido de presente com o voucher. Se for para entregar, o frete é combinado com você no WhatsApp."
+              : formatInstallments(totals.totalCents)
+                ? `À vista ou ${formatInstallments(totals.totalCents)}. O frete e a forma de pagamento são combinados com você no WhatsApp.`
+                : "O valor final e o pagamento são combinados com você no WhatsApp."}
           </p>
         </div>
+
+        <VoucherField
+          applied={voucher}
+          onApply={setVoucher}
+          onRemove={() => setVoucher(undefined)}
+          choices={voucherChoices}
+          chosenId={giftItem?.id}
+          onChoose={setVoucherItemId}
+        />
 
         <TextField
           label="Nome de quem vai receber"
@@ -344,7 +426,7 @@ export function CartView() {
             <Alert>{failure.message}</Alert>
             {failure.offerFallback && (
               <Button
-                href={whatsappUrl(fallbackMessage(cart.items.map((i) => i.options)))}
+                href={whatsappUrl(fallbackMessage(orderItems, voucher?.code))}
                 variant="secondary"
                 size="md"
               >

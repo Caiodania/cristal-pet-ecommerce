@@ -117,9 +117,9 @@ export function createNanoBananaProvider(config: ServerConfig, fetcher: typeof f
               contents: [{ role: "user", parts: [{ text: prompt }, inlineImage(photo), ...refs.map(inlineImage)] }],
               generationConfig: {
                 responseModalities: ["TEXT", "IMAGE"],
-                responseFormat: {
-                  image: { aspectRatio: options.productType === "quadro" ? options.aspectRatio : "4:5", imageSize: "1K" },
-                },
+                // imageConfig aceita "4:5" e "1K" (conferido na API real em 20/11/2026);
+                // responseFormat.image pede outros valores e recusa estes com 400.
+                imageConfig: { aspectRatio: options.productType === "quadro" ? options.aspectRatio : "4:5", imageSize: "1K" },
               },
             }),
           },

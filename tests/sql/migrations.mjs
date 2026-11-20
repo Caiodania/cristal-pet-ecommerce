@@ -1,4 +1,4 @@
-// Valida as migrations do Supabase (0001 + 0002 + 0003) num Postgres de verdade (PGlite, WASM),
+// Valida as migrations do Supabase (0001 a 0005) num Postgres de verdade (PGlite, WASM),
 // sem precisar de projeto nem de internet: gatilho do Auth, cota de prévias
 // (reserve_preview), pedido com conta e endereço de entrega, cascatas e RLS.
 //
@@ -154,6 +154,78 @@ check("nova tentativa não ultrapassa orçamento já reservado", (await fails(`s
 check("tentativa recusada não aumenta custo", (await one(`select image_cost_cents from previews where id = $1`, [generationPreview])).image_cost_cents === 20);
 await one(`select claim_preview_generation('generation-1', 'nano-banana', 20, 100, 3)`);
 check("retry autorizado acumula o custo", (await one(`select image_cost_cents from previews where id = $1`, [generationPreview])).image_cost_cents === 40);
+
+// ───────── vouchers (0005) ─────────
+const v0005 = readFileSync(new URL("0005_vouchers.sql", root), "utf8");
+await db.exec(v0005);
+check("0005 aplica por cima da 0004", true);
+// quem rodou a 1ª versão da 0005 (com free_items e voucher_cents) roda esta de novo: converge
+await db.exec(`alter table vouchers add column free_items integer not null default 1;
+  alter table orders add column voucher_cents integer not null default 0;`);
+await db.exec(v0005);
+const leftovers = await all(`select table_name, column_name from information_schema.columns
+  where (table_name = 'vouchers' and column_name = 'free_items') or (table_name = 'orders' and column_name = 'voucher_cents')`);
+check("0005 roda de novo sem erro e tira as colunas da 1ª versão", leftovers.length === 0, JSON.stringify(leftovers));
+
+const vUser1 = (await one(`insert into auth.users (email) values ('voucher1@x.com') returning id`)).id;
+const vUser2 = (await one(`insert into auth.users (email) values ('voucher2@x.com') returning id`)).id;
+const vUser3 = (await one(`insert into auth.users (email) values ('voucher3@x.com') returning id`)).id;
+await db.query(`update profiles set bonus_previews = 10 where id in ($1, $2, $3)`, [vUser1, vUser2, vUser3]);
+const sculptureOptions = { sizeId: "media", poseId: "sentado", colorId: "branco" };
+const vPreview = async (user, n) => (await one(`select reserve_preview($1::jsonb, 3) as id`, [JSON.stringify({ public_id: `v-${n}`, user_id: user, ip_hash: "h", options: sculptureOptions, image_provider: "mock" })])).id;
+const voucher = await one(`insert into vouchers (code, max_uses) values ('PRESENTE-1', 2) returning *`);
+check("voucher novo: ativo, sem usos", voucher.active === true && voucher.uses === 0);
+check("código fora do padrão é recusado", !!(await fails(`insert into vouchers (code) values ('com espaço')`)));
+check("código repetido é recusado", !!(await fails(`insert into vouchers (code) values ('PRESENTE-1')`)));
+
+// a escultura de presente é o item no tamanho Mini (10 cm)
+const gift = (previewId, unitCents = 0) => ({ preview_id: previewId, size_id: "mini", pose_id: "sentado", color_id: "branco", unit_cents: unitCents, catalog_version: "t" });
+const bought = (previewId) => ({ preview_id: previewId, size_id: "media", pose_id: "sentado", color_id: "branco", unit_cents: 24000, catalog_version: "t" });
+const orderArgs = (user, n, items, extra = {}) => [
+  JSON.stringify({ code: `CP-V${n}`, view_token: `v${n}`, user_id: user, estimate_cents: 0, voucher_id: voucher.id, consent_at: new Date().toISOString(), ...extra }),
+  JSON.stringify(items),
+];
+const orderWith = async (user, n, items, extra) => (await one(`select create_order($1::jsonb, $2::jsonb) as id`, orderArgs(user, n, items, extra))).id;
+const refused = (user, n, items, extra) => fails(`select create_order($1::jsonb, $2::jsonb)`, orderArgs(user, n, items, extra));
+
+// o valor que chega para o presente não importa: ele é gravado a 0
+const vOrder = await orderWith(vUser1, "AAA11", [gift(await vPreview(vUser1, 1), 999)]);
+const saved = await one(`select voucher_id, voucher_code, estimate_cents from orders where id = $1`, [vOrder]);
+check("pedido guarda o voucher e o código", saved.voucher_id === voucher.id && saved.voucher_code === "PRESENTE-1" && saved.estimate_cents === 0, JSON.stringify(saved));
+const savedItem = await one(`select size_id, unit_cents, options->>'sizeId' as option_size from order_items where order_id = $1`, [vOrder]);
+check("a escultura de presente sai em Mini, a 0", savedItem.size_id === "mini" && savedItem.option_size === "mini" && savedItem.unit_cents === 0, JSON.stringify(savedItem));
+check("o uso é contado e registrado com a conta", (await one(`select uses from vouchers where id = $1`, [voucher.id])).uses === 1 && (await one(`select count(*)::int n from voucher_redemptions where voucher_id = $1 and user_id = $2`, [voucher.id, vUser1])).n === 1);
+
+const reuse = await refused(vUser1, "AAA12", [gift(await vPreview(vUser1, 2))]);
+check("a mesma conta não usa o voucher duas vezes", reuse?.message?.includes("voucher_already_used"), reuse?.message);
+check("pedido recusado não fica gravado (transação inteira desfeita)", (await one(`select count(*)::int n from orders where code = 'CP-VAAA12'`)).n === 0 && (await one(`select uses from vouchers where id = $1`, [voucher.id])).uses === 1);
+
+const p2a = await vPreview(vUser2, 3);
+const p2b = await vPreview(vUser2, 4);
+const noGift = await refused(vUser2, "AAA13", [bought(p2a)]);
+check("voucher sem a escultura de presente é recusado", noGift?.message?.includes("voucher_item_mismatch"), noGift?.message);
+const twoGifts = await refused(vUser2, "AAA13", [gift(p2a), gift(p2b)]);
+check("duas esculturas de presente num voucher só são recusadas", twoGifts?.message?.includes("voucher_item_mismatch"), twoGifts?.message);
+const giftAlone = await refused(vUser2, "AAA13", [gift(p2a)], { voucher_id: null });
+check("Mini sem voucher (escultura de graça sem voucher) é recusada", giftAlone?.message?.includes("voucher_item_mismatch"), giftAlone?.message);
+await orderWith(vUser2, "AAA14", [bought(p2a), gift(p2b)], { estimate_cents: 24000 });
+check("outra conta usa (2 de 2), com uma escultura comprada junto", (await one(`select uses from vouchers where id = $1`, [voucher.id])).uses === 2);
+
+const p3 = await vPreview(vUser3, 5);
+const usedUp = await refused(vUser3, "AAA15", [gift(p3)]);
+check("esgotado: o 3º uso é recusado", usedUp?.message?.includes("voucher_used_up"), usedUp?.message);
+await db.query(`update vouchers set max_uses = 5, expires_at = now() - interval '1 minute' where id = $1`, [voucher.id]);
+const expired = await refused(vUser3, "AAA16", [gift(p3)]);
+check("vencido é recusado", expired?.message?.includes("voucher_expired"), expired?.message);
+await db.query(`update vouchers set expires_at = null, active = false where id = $1`, [voucher.id]);
+const disabled = await refused(vUser3, "AAA17", [gift(p3)]);
+check("desativado é recusado", disabled?.message?.includes("voucher_invalid"), disabled?.message);
+const plain = await orderWith(vUser3, "AAA18", [bought(p3)], { voucher_id: null, estimate_cents: 24000 });
+const plainRow = await one(`select voucher_id, voucher_code from orders where id = $1`, [plain]);
+check("pedido sem voucher: nada de voucher gravado", plainRow.voucher_id === null && plainRow.voucher_code === null, JSON.stringify(plainRow));
+check("voucher já usado não pode ser apagado (o histórico dos pedidos fica)", !!(await fails(`delete from vouchers where id = $1`, [voucher.id])));
+const vRls = await all(`select relname, relrowsecurity from pg_class where relname in ('vouchers','voucher_redemptions')`);
+check("RLS ligado nas tabelas de voucher", vRls.length === 2 && vRls.every((r) => r.relrowsecurity), JSON.stringify(vRls));
 
 // ───────── sessões e remoção de conta ─────────
 await db.query(`insert into customer_sessions (token_hash, user_id, expires_at) values ('hash1', $1, now() + interval '30 days')`, [anaId]);

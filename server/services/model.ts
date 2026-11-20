@@ -5,7 +5,7 @@
 // (imagem da prévia) é barata e o cliente a repete à vontade; esta roda uma vez
 // por escultura pedida.
 
-import { catalog } from "../../content/estatua";
+import { sculptureSize } from "../../lib/loja/produtos";
 import type { ModelDto } from "../../lib/loja/tipos";
 import type { Ctx } from "../context";
 import { HttpError } from "../http";
@@ -72,7 +72,7 @@ export async function startModel(
   const image = await ctx.files.get(preview.imagePath!);
   if (!image) throw new HttpError(409, "image_missing", "A imagem da prévia não foi encontrada.");
 
-  const size = catalog.sizes.find((s) => s.id === item.sizeId);
+  const size = sculptureSize(item.sizeId);
   const job = await ctx.providers.model.submit({
     image: {
       url: await ctx.files.signedUrl(preview.imagePath!, URL_TTL_SECONDS),

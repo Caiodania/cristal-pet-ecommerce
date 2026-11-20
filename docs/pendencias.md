@@ -15,18 +15,20 @@ No site gerado, cada espaço reservado leva `data-todo="…"` no HTML e aparece 
 - **Login com Google (opcional):** criar o *OAuth client* no Google Cloud, colar no Supabase e definir `AUTH_GOOGLE=1`.
 - **Conta do dono:** definir `ADMIN_EMAILS` na Netlify e criar essa conta no Supabase (Authentication > Users > Add user, com *Auto Confirm* e senha forte) antes de divulgar o site. Detalhe e cuidados em [`guia-supabase-netlify.md`](guia-supabase-netlify.md#passo-5-variáveis-na-netlify). Depois: considerar login com Google e verificação em duas etapas nessa conta.
 - **Netlify:** site, variáveis de ambiente e domínio.
-- **IA de imagem** (foto → escultura) e **IA 3D** (imagem → STL): escolher fornecedor, chave de API e **teto de gasto diário**. Roteiro em [`backend.md`](backend.md#como-ligar-uma-ia-de-verdade). Para o **Meshy** (arquivo 3D): o painel já está pronto; falta a chave, o plano e a documentação da API que você vai passar. O que cada passo precisa está em [`meshy.md`](meshy.md).
+- **IA de imagem (Gemini) e IA 3D (Meshy): ligadas** com as chaves do cliente (20/11/2026; testadas com uma geração real de cada). Falta cadastrar as variáveis na Netlify ([`nano-banana.md`](nano-banana.md) e [`meshy.md`](meshy.md)) e confirmar os valores de custo: a reserva por prévia (`GEMINI_ESTIMATED_COST_CENTS`), o teto diário (`PREVIEW_DAILY_BUDGET_CENTS`) e o preço do crédito do Meshy (`MESHY_CREDIT_COST_CENTS`). Configurar também orçamento e alertas no Google Cloud.
+- **Pagamento (Mercado Pago):** ainda não integrado. Para ligar é preciso o **Access Token** (o valor recebido parece ser só a Public Key) e decidir como o frete entra no pagamento.
 - **Cloudflare Turnstile** (gratuito): chaves de site e secreta. Recomendado em produção: protege o cadastro (onde se criam contas em massa para ganhar prévias).
 
 ## TODO-CLIENTE (informação)
 
 **Produto** (`content/estatua.ts`, tudo provisório até o dono passar)
 - Impressora: volume máximo e tipo (resina ou filamento); isso limita os tamanhos.
-- Tamanhos em centímetros e **preço** de cada um; parcelamento, se houver.
-- Tipos de escultura que a impressora consegue (hoje provisórios: corpo inteiro, sentado, busto) e acréscimo de preço de cada um.
+- Tamanhos e preços: **feito** (16/11/2026, passado pelo Alexandre). Pequena 15 cm R$ 199,00 · Média 20 cm R$ 240,00 · Grande 25 cm R$ 299,00, à vista ou em 6x sem juros, o mesmo valor para qualquer tipo e cor (`content/estatua.ts`). Falta confirmar se a altura inclui a base e quanto custa o frete.
+- Tipos de escultura que a impressora consegue (hoje provisórios: corpo inteiro, sentado, busto). Hoje nenhum tipo cobra a mais: se algum tiver acréscimo, é o `priceDeltaCents` dele.
 - **Cores** reais do material (hoje provisórias: branco, cinza, preto).
 - Plaquinha com o nome do pet: existe?
-- Prazo de produção; oferta para a 2ª peça, se houver.
+- Prazo de produção. A oferta da 2ª peça está ligada: 10% em cada escultura comprada a partir da 2ª (confirmado em 20/11/2026; [detalhes](vouchers-e-promocao.md)).
+- Voucher: vale uma escultura **Mini de 10 cm** (não vendida). Falta confirmar se a Mini tem alguma restrição de tipo (ex.: busto ou corpo inteiro em 10 cm) e se a altura inclui a base.
 - Entrega local e envio (o formulário já pede o endereço e oferece a retirada com a loja; falta definir **frete, prazo e áreas atendidas**, e se há **retirada em mãos** e onde); garantia e regras de troca (produto sob medida: revisão jurídica).
 - CEP automático: usa o ViaCEP (gratuito, sem chave). Se o volume crescer, trocar por um provedor pago no `server/services/cep.ts`.
 - Por quanto tempo guardar as fotos dos clientes (e agendar a limpeza dos arquivos expirados).

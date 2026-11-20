@@ -11,6 +11,7 @@ import type {
   AdminOrderSummaryDto,
   AdminStatsDto,
   AdminUserDto,
+  AdminVoucherDto,
   ApiErrorBody,
   AuthResultDto,
   ConfigDto,
@@ -21,6 +22,7 @@ import type {
   OrderStatus,
   PreviewDto,
   SessionDto,
+  VoucherCheckDto,
 } from "./tipos";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -134,7 +136,13 @@ export const api = {
       notes?: string;
     };
     consent: boolean;
+    /** Código do voucher aplicado no carrinho (o servidor confere de novo). */
+    voucherCode?: string;
+    /** A prévia do carrinho que vira a escultura de 10 cm do voucher. */
+    voucherPreviewId?: string;
   }) => request<{ order: OrderDto; token: string }>("POST", "/api/orders", { json: input }),
+  /** Confere o voucher antes do pedido, para o carrinho mostrar o total certo. */
+  checkVoucher: (code: string) => request<VoucherCheckDto>("POST", "/api/vouchers/check", { json: { code } }),
   getOrder: (code: string, token: string) =>
     request<OrderDto>("GET", `/api/orders/${encodeURIComponent(code)}${q({ t: token })}`),
 
@@ -156,5 +164,11 @@ export const api = {
       request<ModelDto>("POST", `/api/admin/orders/${id}/items/${itemId}/model`, { json: opts }),
     model: (id: string, itemId: string) =>
       request<ModelDto>("GET", `/api/admin/orders/${id}/items/${itemId}/model`),
+    vouchers: (params: { q?: string; page?: number }) =>
+      request<{ vouchers: AdminVoucherDto[]; total: number; pageSize: number }>("GET", `/api/admin/vouchers${q(params)}`),
+    createVoucher: (input: { code?: string; label?: string; maxUses: number; expiresOn?: string }) =>
+      request<AdminVoucherDto>("POST", "/api/admin/vouchers", { json: input }),
+    updateVoucher: (id: string, patch: { active?: boolean; label?: string | null; maxUses?: number; expiresOn?: string | null }) =>
+      request<AdminVoucherDto>("PATCH", `/api/admin/vouchers/${id}`, { json: patch }),
   },
 };

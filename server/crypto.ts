@@ -19,6 +19,14 @@ export function newOrderCode(): string {
   return `CP-${code}`;
 }
 
+/** Código de voucher gerado, ex.: AUMOR-7K3M9QX2 (8 caracteres: ninguém adivinha por tentativa). */
+export function newVoucherCode(): string {
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 8; i++) code += alphabet[randomInt(alphabet.length)];
+  return `AUMOR-${code}`;
+}
+
 /** Texto aleatório e imprevisível, seguro para URL (base64url). */
 export const randomToken = (bytes = 24) => randomBytes(bytes).toString("base64url");
 

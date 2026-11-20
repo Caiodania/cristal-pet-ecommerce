@@ -39,41 +39,69 @@ export function priceItem(config: ItemConfig, catalog: Catalog = defaultCatalog,
 export type Estimate = {
   /** Preço unitário de cada item, na ordem recebida (null = a definir). */
   unitCents: (number | null)[];
-  /** Desconto total da oferta da 2ª peça (0 se não houver). */
+  /** Desconto da promoção da 2ª escultura (0 se não houver). */
   discountCents: number;
+  /** Posição (na ordem recebida) da escultura que sai de presente pelo voucher, ou null. */
+  voucherIndex: number | null;
+  /** Posições das esculturas com o desconto da promoção. */
+  discountedIndexes: number[];
   /** Total; null se algum item ainda não tem preço. */
   totalCents: number | null;
 };
 
+export type EstimateOptions = {
+  /**
+   * Posição da escultura escolhida para o voucher. Ela chega com as escolhas da
+   * prévia e sai como a Mini de 10 cm, de presente (preço 0).
+   */
+  voucherIndex?: number;
+};
+
 /**
- * Estimativa do carrinho. A oferta da 2ª peça (se `secondPieceDiscountPct`
- * existir) vale para todas as peças a partir da 2ª, começando pelas mais
- * baratas, para o desconto nunca recair sobre a mais cara.
+ * Estimativa do carrinho:
+ *  1. a escultura escolhida para o voucher vira a Mini de 10 cm, de presente;
+ *  2. a promoção (`secondPieceDiscountPct`) dá o desconto em cada escultura
+ *     COMPRADA a partir da 2ª, começando pelas mais baratas (nunca na mais cara).
+ * A Mini do voucher não é comprada: não conta para a promoção. Quadros também não.
  */
-export function estimate(items: ItemConfig[], catalog: Catalog = defaultCatalog, portraits: PortraitCatalog = portraitCatalog): Estimate {
+export function estimate(
+  items: ItemConfig[],
+  catalog: Catalog = defaultCatalog,
+  portraits: PortraitCatalog = portraitCatalog,
+  options: EstimateOptions = {},
+): Estimate {
+  const voucherIndex = options.voucherIndex ?? null;
+  if (voucherIndex !== null && (items[voucherIndex] === undefined || items[voucherIndex].productType === "quadro")) {
+    throw new Error("O voucher vale para uma escultura do pedido.");
+  }
+
   const unitCents: (number | null)[] = [];
-  for (const item of items) {
+  items.forEach((item, index) => {
     const result = priceItem(item, catalog, portraits);
     if (!result.ok) throw new Error(result.error);
-    unitCents.push(result.unitCents);
-  }
+    unitCents.push(index === voucherIndex ? 0 : result.unitCents);
+  });
 
-  if (unitCents.some((u) => u === null)) {
-    return { unitCents, discountCents: 0, totalCents: null };
-  }
+  // esculturas compradas com preço, da mais cara para a mais barata (empate: a que veio antes)
+  const paid = items
+    .map((item, index) => ({ index, cents: unitCents[index] }))
+    .filter((s): s is { index: number; cents: number } =>
+      items[s.index].productType !== "quadro" && s.index !== voucherIndex && s.cents !== null)
+    .sort((a, b) => b.cents - a.cents || a.index - b.index);
 
-  const prices = (unitCents as number[]).slice();
-  const subtotal = prices.reduce((sum, p) => sum + p, 0);
   const pct = catalog.secondPieceDiscountPct;
-  let discountCents = 0;
-  // A oferta antiga vale apenas para esculturas, nunca para itens do parceiro.
-  const sculpturePrices = prices.filter((_, i) => items[i].productType !== "quadro");
-  if (pct && sculpturePrices.length > 1) {
-    const cheapestFirst = sculpturePrices.slice().sort((a, b) => a - b);
-    const discounted = cheapestFirst.slice(0, cheapestFirst.length - 1);
-    discountCents = Math.round(discounted.reduce((sum, p) => sum + p, 0) * (pct / 100));
-  }
-  return { unitCents, discountCents, totalCents: subtotal - discountCents };
+  const discounted = pct && paid.length > 1 ? paid.slice(1) : [];
+  const discountCents = pct ? Math.round(discounted.reduce((sum, s) => sum + s.cents, 0) * (pct / 100)) : 0;
+
+  const base = {
+    unitCents,
+    discountCents,
+    voucherIndex,
+    discountedIndexes: discounted.map((s) => s.index),
+  };
+  if (unitCents.some((u) => u === null)) return { ...base, totalCents: null };
+  const subtotal = (unitCents as number[]).reduce((sum, p) => sum + p, 0);
+  return { ...base, totalCents: subtotal - discountCents };
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -81,4 +109,13 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 /** "R$ 1.234,50" ou "A combinar" quando ainda não há preço. */
 export function formatCents(cents: number | null): string {
   return cents === null ? "A combinar" : brl.format(cents / 100);
+}
+
+/**
+ * "6x de R$ 33,17 sem juros" (o total dividido pelas parcelas, arredondado ao
+ * centavo, como o cliente informa). null quando não há preço ou parcelamento.
+ */
+export function formatInstallments(cents: number | null, count: number | null = defaultCatalog.installments): string | null {
+  if (cents === null || cents <= 0 || !count || count < 2) return null;
+  return `${count}x de ${brl.format(Math.round(cents / count) / 100)} sem juros`;
 }

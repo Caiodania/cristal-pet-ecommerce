@@ -6,12 +6,12 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Alert, Loading, StatusBadge, Timeline, formatDateTime } from "@/components/ui/Status";
-import { productDetails, productLabel } from "@/lib/loja/produtos";
+import { isVoucherGift, productDetails, productLabel } from "@/lib/loja/produtos";
 import { LoginPrompt } from "@/components/conta/LoginPrompt";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { useAccount } from "@/lib/loja/conta";
 import { useOrderHistory, type OrderRef } from "@/lib/loja/carrinho";
-import { formatCents } from "@/lib/loja/estimativa";
+import { formatCents, formatInstallments } from "@/lib/loja/estimativa";
 import { orderSupportUrl } from "@/lib/loja/pedido-whatsapp";
 import type { MyOrderDto, OrderDto } from "@/lib/loja/tipos";
 
@@ -104,17 +104,37 @@ export function OrderView() {
                 <p className="text-ink-soft">
                   {productDetails(item)}
                 </p>
-                <p className="font-semibold">{formatCents(item.unitCents)}</p>
+                <p className="font-semibold">{isVoucherGift(item) ? "Grátis com o voucher" : formatCents(item.unitCents)}</p>
               </div>
             </Card>
           ))}
         </ul>
 
-        <p className="flex justify-between gap-3 border-t border-line pt-4 text-lg">
-          <span>Valor estimado</span>
-          <strong>{formatCents(o.estimateCents)}</strong>
+        <div className="grid gap-1 border-t border-line pt-4">
+          {o.voucherCode && (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Voucher {o.voucherCode}: escultura de 10 cm</span>
+              <span className="whitespace-nowrap">Grátis</span>
+            </p>
+          )}
+          {o.discountCents > 0 && (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Desconto da 2ª escultura</span>
+              <span className="whitespace-nowrap">− {formatCents(o.discountCents)}</span>
+            </p>
+          )}
+          <p className="flex justify-between gap-3 text-lg">
+            <span>Total</span>
+            <strong>{formatCents(o.estimateCents)}</strong>
+          </p>
+        </div>
+        <p className="-mt-4 text-sm text-ink-soft">
+          {o.estimateCents === 0
+            ? "Pedido de presente com o voucher. Se for para entregar, o frete é combinado com você no WhatsApp."
+            : formatInstallments(o.estimateCents)
+              ? `À vista ou ${formatInstallments(o.estimateCents)}. O frete e a forma de pagamento são combinados com você no WhatsApp.`
+              : "O valor final é combinado com você no WhatsApp."}
         </p>
-        <p className="-mt-4 text-sm text-ink-soft">O valor final é combinado com você no WhatsApp.</p>
       </div>
 
       <aside className="grid gap-6 rounded-card border border-line border-t-4 border-t-gold bg-white p-5 shadow-soft sm:p-6">

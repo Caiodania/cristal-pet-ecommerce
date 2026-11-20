@@ -4,12 +4,12 @@
 //  - só quem tem conta faz pedido, e só com prévias da própria conta;
 //  - as opções de cada escultura vêm da PRÉVIA gravada, não do que o navegador manda;
 //  - o preço é recalculado aqui, a partir do catálogo;
+//  - com voucher, UMA escultura escolhida pelo cliente vira a Mini de 10 cm, de graça;
 //  - uma prévia só pode estar em um pedido;
 //  - só o dono muda o status, e só por transições permitidas.
 
-import { catalog } from "../../content/estatua";
 import { estimate } from "../../lib/loja/estimativa";
-import { itemConfigOf, productCatalogVersion } from "../../lib/loja/produtos";
+import { asVoucherGift, itemConfigOf, productCatalogVersion, sculptureSize } from "../../lib/loja/produtos";
 import {
   ORDER_STATUSES,
   canTransition,
@@ -26,9 +26,10 @@ import type { Ctx } from "../context";
 import { newOrderCode, randomToken, safeEqual } from "../crypto";
 import { HttpError } from "../http";
 import type { Customer } from "../validate";
-import type { OrderItemRecord, OrderRecord, PreviewRecord, ProfileRecord } from "../store/types";
+import { voucherError, type OrderItemRecord, type OrderRecord, type PreviewRecord, type ProfileRecord } from "../store/types";
 import { URL_TTL_SECONDS } from "./previews";
 import { downloadNameOf, modelDtoOf, startModel } from "./model";
+import { findUsableVoucher } from "./vouchers";
 
 const MAX_ITEMS = 10;
 
@@ -66,6 +67,7 @@ export async function customerOrderDto(ctx: Ctx, order: OrderRecord): Promise<Or
     city: order.city,
     estimateCents: order.estimateCents,
     discountCents: order.discountCents,
+    voucherCode: order.voucherCode,
     items,
     // notas de uso interno (arquivo 3D etc.) não vão para o cliente: só mudanças de status
     timeline: order.events
@@ -80,7 +82,7 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
     order.items.map(async (item) => {
       const preview = await ctx.store.getPreviewById(item.previewId);
       const base = await itemDto(ctx, item, preview);
-      const size = item.productType !== "quadro" ? catalog.sizes.find((s) => s.id === item.sizeId) : undefined;
+      const size = item.productType !== "quadro" ? sculptureSize(item.sizeId) : undefined;
       const model: ModelDto = preview
         ? await modelDtoOf(ctx, preview, downloadNameOf(order.code, item.petName))
         : { status: "none" };
@@ -120,6 +122,7 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
     adminNotes: order.adminNotes,
     estimateCents: order.estimateCents,
     discountCents: order.discountCents,
+    voucherCode: order.voucherCode,
     items,
     timeline: order.events.map((e) => ({ status: e.status, at: e.at, note: e.note })),
   };
@@ -129,7 +132,14 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
 
 export async function createOrder(
   ctx: Ctx,
-  input: { user: ProfileRecord; previewIds: string[]; customer: Customer },
+  input: {
+    user: ProfileRecord;
+    previewIds: string[];
+    customer: Customer;
+    voucherCode?: string;
+    /** A prévia (do carrinho) que vira a escultura Mini do voucher. */
+    voucherPreviewId?: string;
+  },
 ): Promise<{ order: OrderDto; token: string }> {
   const ids = [...new Set(input.previewIds)];
   if (ids.length === 0) throw new HttpError(400, "invalid_input", "O carrinho está vazio.");
@@ -150,8 +160,21 @@ export async function createOrder(
     previews.push(preview);
   }
 
+  // O voucher é conferido aqui (para o preço) e de novo ao gravar, na mesma transação do pedido.
+  const voucher = input.voucherCode ? await findUsableVoucher(ctx, input.user, input.voucherCode) : null;
+  let voucherIndex: number | undefined;
+  if (voucher) {
+    if (!previews.some((p) => p.options.productType !== "quadro")) {
+      throw new HttpError(400, "voucher_no_sculpture", "O voucher vale uma escultura de 10 cm: adicione uma escultura ao carrinho.");
+    }
+    voucherIndex = input.voucherPreviewId ? ids.indexOf(input.voucherPreviewId) : -1;
+    if (voucherIndex < 0 || previews[voucherIndex].options.productType === "quadro") {
+      throw voucherError("voucher_item_mismatch");
+    }
+  }
+
   // O preço sai do catálogo, a partir das opções gravadas na prévia.
-  const estimated = estimate(previews.map((p) => p.options));
+  const estimated = estimate(previews.map((p) => p.options), undefined, undefined, { voucherIndex });
   const token = randomToken(24);
 
   let order: OrderRecord | undefined;
@@ -170,9 +193,11 @@ export async function createOrder(
         notes: input.customer.notes,
         estimateCents: estimated.totalCents,
         discountCents: estimated.discountCents,
+        voucherId: voucher?.id,
+        voucherCode: voucher?.code,
         consentAt: ctx.now().toISOString(),
         items: previews.map((p, i) => ({
-          ...itemConfigOf(p.options),
+          ...(i === voucherIndex ? asVoucherGift(p.options) : itemConfigOf(p.options)),
           previewId: p.id,
           unitCents: estimated.unitCents[i],
           catalogVersion: productCatalogVersion(p.options),
@@ -232,6 +257,7 @@ export async function listOrders(
         modelsReady: previews.filter((p) => p?.options.productType !== "quadro" && p?.modelStatus === "ready").length,
         modelsRunning: previews.filter((p) => p?.options.productType !== "quadro" && (p?.modelStatus === "processing" || p?.modelStatus === "queued")).length,
         estimateCents: o.estimateCents,
+        voucherCode: o.voucherCode,
         thumbUrl: first?.imagePath ? await ctx.files.signedUrl(first.imagePath, URL_TTL_SECONDS) : undefined,
       };
     }),

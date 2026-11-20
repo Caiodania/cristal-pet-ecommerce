@@ -50,6 +50,7 @@ import {
   startPreview,
   uploadPhoto,
 } from "./services/previews";
+import { checkVoucher, createVoucher, listVouchers, updateVoucher } from "./services/vouchers";
 import {
   cleanText,
   parseAccountName,
@@ -57,6 +58,9 @@ import {
   parseEmail,
   parseItemConfig,
   parsePassword,
+  parseVoucherCode,
+  parseVoucherInput,
+  parseVoucherPatch,
   requireRecord,
 } from "./validate";
 
@@ -298,8 +302,26 @@ const routes: Route[] = [
         user,
         previewIds,
         customer: parseCustomer(body.customer),
+        voucherCode: parseVoucherCode(body.voucherCode),
+        // qual prévia do carrinho vira a escultura Mini do voucher (o serviço confere)
+        voucherPreviewId: typeof body.voucherPreviewId === "string" ? body.voucherPreviewId : undefined,
       });
       return json({ order, token }, { status: 201 });
+    },
+  },
+  {
+    // o carrinho confere o voucher antes do pedido (só mostra o total; o pedido confere de novo)
+    method: "POST",
+    pattern: /^\/api\/vouchers\/check$/,
+    handler: async ({ ctx, req, ip }) => {
+      const user = await requireUser(ctx, req);
+      // poucas tentativas: ninguém descobre códigos tentando no carrinho
+      limit(`voucher:${ip}`, 20, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
+      limit(`voucher:${user.id}`, 10, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
+      const body = requireRecord(await readJson(req));
+      const code = parseVoucherCode(body.code);
+      if (!code) throw new HttpError(400, "invalid_input", "Digite o código do voucher.");
+      return json(await checkVoucher(ctx, user, code));
     },
   },
   {
@@ -360,6 +382,25 @@ const routes: Route[] = [
       }
       return json(await grantPreviews(ctx, params.id, bonus));
     },
+  },
+  {
+    method: "GET",
+    pattern: /^\/api\/admin\/vouchers$/,
+    handler: async ({ ctx, url }) => {
+      const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+      return json(await listVouchers(ctx, { q: cleanText(url.searchParams.get("q"), 60), page }));
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/vouchers$/,
+    handler: async ({ ctx, req }) =>
+      json(await createVoucher(ctx, parseVoucherInput(await readJson(req))), { status: 201 }),
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/admin\/vouchers\/(?<id>[\w-]+)$/,
+    handler: async ({ ctx, req, params }) => json(await updateVoucher(ctx, params.id, parseVoucherPatch(await readJson(req)))),
   },
   {
     method: "GET",

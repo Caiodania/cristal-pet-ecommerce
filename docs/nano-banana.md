@@ -15,12 +15,12 @@ O adaptador `server/providers/nano-banana.ts` atende os dois produtos. Ele chama
    | `GEMINI_TIMEOUT_MS` | `45000` (padrão; permitido de 1000 a 50000) |
    | `GEMINI_ESTIMATED_COST_CENTS` | Reserva conservadora, positiva, em centavos de **real** por tentativa |
    | `PREVIEW_DAILY_BUDGET_CENTS` | Teto positivo para as reservas de custo na janela de 24 horas |
-   | `MODEL_PROVIDER` | `mock`, até integrar e validar um provedor 3D real |
-   | `MODEL_AUTO` | `never`, até validar a produção de esculturas |
+   | `MODEL_PROVIDER` | `meshy` (arquivo 3D real, veja [`meshy.md`](meshy.md)) ou `mock` |
+   | `MODEL_AUTO` | `never`: o arquivo 3D só sai quando o dono pede no painel |
 
    Mantenha as configurações Supabase, autenticação, administrador e domínio já utilizadas. Nunca prefixe a chave Gemini com `NEXT_PUBLIC_`. Não coloque a chave no Git ou em conteúdo de páginas.
 3. Defina a estimativa por tentativa após conferir a [tabela de preços do Google](https://ai.google.dev/gemini-api/docs/pricing), considerando texto, imagens de entrada, imagem de saída, câmbio e margem. O número é um controle interno conservador, **não a cobrança exata do Google**. A integração se recusa a iniciar sem estimativa e teto positivos. Configure também o orçamento/alertas do projeto Google.
-4. Faça um novo deploy na Netlify para carregar as variáveis. Com uma conta de teste da loja, gere uma prévia de cada produto, confira o resultado e envie um pedido misto. No painel, valide foto, arte, escolhas e endereço; somente a escultura deve oferecer geração 3D. Esse teste real usa a API paga e não foi executado no desenvolvimento.
+4. Faça um novo deploy na Netlify para carregar as variáveis. Com uma conta de teste da loja, gere uma prévia de cada produto, confira o resultado e envie um pedido misto. No painel, valide foto, arte, escolhas e endereço; somente a escultura deve oferecer geração 3D. Esse teste usa a API paga. Uma geração real foi feita em 20/11/2026 com a chave do cliente e o modelo `gemini-3.1-flash-image`: a escultura saiu em cerca de 11 segundos, dentro do prazo de 45 s.
 
 ## Fluxo e recuperação
 
@@ -40,6 +40,6 @@ A chamada Google tem prazo de 45 segundos, deixando margem para Supabase dentro 
 
 ## Contrato e testes
 
-Foi implementado o REST `v1/models/{modelo}:generateContent`, com `x-goog-api-key`, imagens inline e `generationConfig.responseFormat.image`, conforme o [guia oficial de geração de imagens com generateContent](https://ai.google.dev/gemini-api/docs/generate-content/image-generation). O modelo padrão é configurável para acompanhar disponibilidade no projeto Google. A integração não depende de uma SDK nem de acesso direto do navegador ao Google.
+Foi implementado o REST `v1/models/{modelo}:generateContent`, com `x-goog-api-key`, imagens inline e `generationConfig.imageConfig` (`aspectRatio` e `imageSize`; o formato `responseFormat.image` recusa "4:5" e "1K", conferido na API real em 20/11/2026), conforme o [guia oficial de geração de imagens com generateContent](https://ai.google.dev/gemini-api/docs/generate-content/image-generation). O modelo padrão é configurável para acompanhar disponibilidade no projeto Google. A integração não depende de uma SDK nem de acesso direto do navegador ao Google.
 
 Os testes em `server/__tests__/nano-banana.test.ts` usam HTTP simulado e cobrem configuração, payload, imagens, recusas, limite de resposta, timeout, segurança das mensagens e persistência independente de memória no mock. As validações de pedidos/cota/banco ficam nos testes de quadros e migrations. Nenhuma chave real é necessária para executar `npm test` e `npm run test:sql`.

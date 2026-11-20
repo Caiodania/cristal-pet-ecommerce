@@ -37,7 +37,7 @@ describe("Nano Banana: protocolo, arquivos e falhas sem rede", () => {
       assert.equal(body.contents[0].parts[0].text, "Draw only this pet.");
       assert.equal(body.contents[0].parts[1].inlineData.mimeType, "image/jpeg");
       assert.equal(body.contents[0].parts[1].inlineData.data, Buffer.from(fakeJpeg()).toString("base64"));
-      assert.deepEqual(body.generationConfig.responseFormat.image, { aspectRatio: "2:3", imageSize: "1K" });
+      assert.deepEqual(body.generationConfig.imageConfig, { aspectRatio: "2:3", imageSize: "1K" });
       assert.ok(!String(init?.body).includes("private.example"), "link privado não deve ir à IA");
       assert.ok(!String(init?.body).includes("test-key"));
       return response();
@@ -57,7 +57,7 @@ describe("Nano Banana: protocolo, arquivos e falhas sem rede", () => {
     const provider = createNanoBananaProvider(config(), async (_url, init) => {
       const body = JSON.parse(String(init?.body));
       lengths.push(body.contents[0].parts.length);
-      ratios.push(body.generationConfig.responseFormat.image.aspectRatio);
+      ratios.push(body.generationConfig.imageConfig.aspectRatio);
       return response();
     });
     const styleReferences = [{ bytes: png, contentType: "image/png" }];

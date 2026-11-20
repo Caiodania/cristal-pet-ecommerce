@@ -2,11 +2,21 @@
 // build também as usa para gerar o FAQPage do Google (etapa de SEO): as
 // respostas são texto simples, sem JSX.
 //
-// Só dizem o que já está decidido. Prazo, material, tamanho e preço entram
-// quando o cliente passar (TODO-CLIENTE).
+// Só dizem o que já está decidido. Tamanhos e preços vêm do catálogo
+// (content/estatua.ts); prazo e material entram quando o cliente passar
+// (TODO-CLIENTE).
 
-import { previewsPerAccount } from "./estatua";
+import { formatCents } from "../lib/loja/estimativa";
+import { catalog, previewsPerAccount } from "./estatua";
+import { promo } from "./promocao";
 import { site } from "./site";
+
+/** "Pequena (15 cm), R$ 199,00; Média (20 cm), R$ 240,00 e Grande (25 cm), R$ 299,00" */
+const sizesAndPrices = catalog.sizes
+  .map((s) => `${s.label}${s.cm ? ` (${s.cm} cm)` : ""}, ${formatCents(s.priceCents)}`)
+  .join("; ")
+  .replace(/; (?=[^;]*$)/, " e ");
+const installmentsNote = catalog.installments ? `, à vista ou em até ${catalog.installments}x sem juros` : "";
 
 export type FaqItem = { question: string; answer: string };
 
@@ -15,6 +25,23 @@ export const faq: FaqItem[] = [
     question: "Como funciona o pedido da escultura?",
     answer:
       "Você escolhe as opções, cria uma conta grátis, envia a foto do seu pet e vê a prévia da escultura. Se gostar, adiciona ao carrinho e envia o pedido para o nosso WhatsApp, onde combinamos pagamento e entrega diretamente com você.",
+  },
+  {
+    question: "Quanto custa a escultura? Quais são os tamanhos?",
+    answer: `O preço depende só do tamanho (o tipo e a cor não mudam o valor): ${sizesAndPrices}${installmentsNote}. O frete é combinado com você pelo WhatsApp.`,
+  },
+  ...(promo
+    ? [
+        {
+          question: "Tem desconto se eu pedir mais de uma escultura?",
+          answer: `Tem: ${promo.rule} O desconto aparece sozinho no carrinho.`,
+        },
+      ]
+    : []),
+  {
+    question: "Ganhei um voucher. Como uso?",
+    answer:
+      "O voucher vale uma escultura de 10 cm do seu pet, de presente (esse tamanho não é vendido na loja). Crie a escultura normalmente, em qualquer tamanho, e adicione ao carrinho. Antes de enviar o pedido, toque em \"Tenho um voucher\", digite o código e escolha qual escultura sai em 10 cm: o tipo, a cor e o nome continuam os que você escolheu. Cada conta usa o mesmo voucher uma vez.",
   },
   {
     question: "Como devo tirar a foto do meu pet?",

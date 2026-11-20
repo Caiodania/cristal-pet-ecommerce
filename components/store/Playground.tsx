@@ -9,8 +9,9 @@ import { ArrowRightIcon, CheckIcon } from "@/components/ui/icons";
 import { TodoTag } from "@/components/ui/Placeholder";
 import { catalog } from "@/content/estatua";
 import { optionImage } from "@/content/opcoes";
+import { promo } from "@/content/promocao";
 import { cn } from "@/lib/cn";
-import { estimate, formatCents } from "@/lib/loja/estimativa";
+import { estimate, formatCents, formatInstallments } from "@/lib/loja/estimativa";
 import { SculpturePreview } from "./SculpturePreview";
 
 const legend = "mb-3 font-display text-lg font-extrabold";
@@ -108,6 +109,7 @@ export function Playground() {
                   <span className="text-xs text-ink-soft">
                     {s.cm ? `${s.cm} cm` : <TodoTag todo="TODO-CLIENTE: altura em cm" />}
                   </span>
+                  {s.priceCents !== null && <span className="text-sm font-bold text-ink">{formatCents(s.priceCents)}</span>}
                   <span
                     aria-hidden="true"
                     className="ok absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-pink-deep text-white transition duration-200"
@@ -216,7 +218,8 @@ export function Playground() {
             <p className="mt-1 text-sm text-ink-soft">
               {total !== null ? (
                 <>
-                  A partir de <strong className="text-ink">{formatCents(total)}</strong>
+                  <strong className="text-ink">{formatCents(total)}</strong> à vista
+                  {formatInstallments(total) && <> ou {formatInstallments(total)}</>}
                 </>
               ) : (
                 <>
@@ -224,6 +227,9 @@ export function Playground() {
                 </>
               )}
             </p>
+            {promo && (
+              <p className="mt-2 inline-flex rounded-full bg-pink-mist px-3 py-1 text-sm font-bold text-pink-deep">{promo.headline}</p>
+            )}
           </div>
           <Button href={href} size="lg" className="btn-sheen mt-4 w-full sm:mt-0 sm:w-auto" icon={<ArrowRightIcon className="text-lg" />} iconPosition="end">
             Criar com essas escolhas

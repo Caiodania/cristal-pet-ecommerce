@@ -14,6 +14,7 @@ import { ArrowRightIcon, CheckIcon, RefreshIcon } from "@/components/ui/icons";
 import { catalog, previewsPerAccount } from "@/content/estatua";
 import { portraitCatalog, portraitPhotoTips } from "@/content/quadros";
 import { optionImage } from "@/content/opcoes";
+import { promo } from "@/content/promocao";
 import { site } from "@/content/site";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { LoginPrompt } from "@/components/conta/LoginPrompt";
@@ -21,7 +22,7 @@ import { QuotaMeter } from "@/components/conta/QuotaMeter";
 import { useCart } from "@/lib/loja/carrinho";
 import { account, useAccount } from "@/lib/loja/conta";
 import { openAuth } from "@/lib/loja/dialogo-conta";
-import { formatCents } from "@/lib/loja/estimativa";
+import { formatCents, formatInstallments } from "@/lib/loja/estimativa";
 import type { ItemConfig, PreviewDto } from "@/lib/loja/tipos";
 import { useConfig } from "@/lib/loja/useConfig";
 import { GeneratingCard } from "./GeneratingCard";
@@ -398,7 +399,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
               onChange={setSizeId}
               hint="Pense em onde ela vai ficar. As três têm o mesmo capricho nos detalhes."
               ratio="landscape"
-              note="Ilustração de escala: o tamanho real em centímetros é o que aparece em cada cartão."
+              note="Ilustração de escala: o tamanho real em centímetros é o que aparece em cada cartão. Ganhou um voucher? Escolha qualquer tamanho: no carrinho, a escultura do voucher sai em 10 cm, de presente."
               options={catalog.sizes.map((size) => ({
                 id: size.id,
                 label: size.label,
@@ -418,6 +419,9 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                         <TodoTag todo="TODO-CLIENTE: preço" />
                       )}
                     </span>
+                    {formatInstallments(size.priceCents) && (
+                      <span className="block text-xs">ou {formatInstallments(size.priceCents)}</span>
+                    )}
                   </>
                 ),
               }))}
@@ -634,6 +638,11 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
               {added && (
                 <div className="grid gap-4">
                   <Alert tone="success">{isPortrait ? "Quadro adicionado ao carrinho!" : "Escultura adicionada ao carrinho!"}</Alert>
+                  {!isPortrait && promo && (
+                    <p className="rounded-soft bg-pink-mist p-3 font-semibold">
+                      Crie mais uma e ganhe {promo.pct}% de desconto: com 2 esculturas no pedido, a mais barata sai com desconto.
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-3">
                     <Button href="/carrinho" size="lg" icon={<ArrowRightIcon />} iconPosition="end">
                       Ir para o carrinho

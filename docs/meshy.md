@@ -1,69 +1,56 @@
-# Arquivo 3D da escultura: plano para ligar o Meshy
+# Arquivo 3D da escultura com o Meshy
 
-**Estado hoje:** o painel do dono já faz todo o fluxo ("Gerar arquivo 3D" com confirmação, andamento, custo, falha, gerar de novo, baixar STL/GLB), mas quem gera o arquivo é um **provedor simulado** (`mock`), que devolve um STL de teste. Falta só o **adaptador do Meshy**: um arquivo que fala com a API deles. Nada mais no sistema muda quando ele entrar.
+**Estado:** ligado. O adaptador [`server/providers/meshy.ts`](../server/providers/meshy.ts) transforma a imagem aprovada da escultura num **STL pronto para o fatiador**: em pé (Z para cima), com a base apoiada em Z = 0 e **na altura da peça** (Mini 10 cm, Pequena 15 cm, Média 20 cm, Grande 25 cm). Conferido com uma tarefa real em 20/11/2026: uma escultura levou cerca de 1 minuto e 20 créditos, e o STL saiu com 150,0 mm de altura.
 
-> Os detalhes da API do Meshy (endereços, campos, formatos de saída, preços) **não foram confirmados**: dependem da documentação e do plano que você vai passar. Este documento descreve o encaixe e o que precisamos; os nomes exatos da API entram quando tivermos a documentação em mãos.
+## Ativar na Netlify
 
-## O caminho do pedido ao arquivo da impressora
+Cadastre nas variáveis de ambiente da função (Site configuration → Environment variables) e faça um novo deploy:
+
+| Variável | Valor |
+|---|---|
+| `MODEL_PROVIDER` | `meshy` |
+| `MESHY_API_KEY` | a chave do Meshy (começa com `msy_`). Só no servidor: nunca `NEXT_PUBLIC_` |
+| `MESHY_AI_MODEL` | `meshy-7.1` (padrão) |
+| `MESHY_TARGET_POLYCOUNT` | `300000` (padrão). Veja "Tamanho do arquivo" |
+| `MESHY_CREDIT_COST_CENTS` | quanto custa um crédito, em centavos de real (ex.: `11`). O painel soma o custo de cada peça; `0` = não contar |
+| `MODEL_AUTO` | `never` (padrão): o arquivo só é gerado quando o dono clica no painel |
+
+A faixa "Modo demonstração" some do site quando a IA de imagem e a de 3D estão as duas reais.
+
+## Como funciona
 
 ```
-Cliente aprova a prévia (imagem da escultura, gerada pela IA de imagem)
-        │
-        ▼
-Pedido chega ao painel do dono  ──►  dono confirma o pedido com o cliente (WhatsApp)
-        │
-        ▼
 Dono abre o pedido e clica "Gerar arquivo 3D" (confirma o custo)
-        │   POST /api/admin/orders/:id/items/:itemId/model
+        │   POST https://api.meshy.ai/openapi/v1/image-to-3d   (a imagem vai junto, em data URI)
         ▼
-Servidor entrega ao adaptador: a imagem aprovada + a altura final da peça (em mm)
-        │   PrintModelProvider.submit({ image, heightMm, options })
+Meshy gera a malha (~1 min). O painel pergunta o andamento a cada 3 s (barra de progresso)
+        │   GET .../image-to-3d/{id}  → PENDING | IN_PROGRESS (progress) | SUCCEEDED | FAILED
         ▼
-Adaptador do Meshy cria a tarefa e o painel pergunta o andamento a cada 3 s
-        │   PrintModelProvider.poll(jobId) → processing(progress) | succeeded | failed
+Pronto: o adaptador baixa o STL, escala para a altura da peça, centraliza e apoia a base
+        │   o servidor guarda STL e GLB no armazenamento privado (os links do Meshy vencem em 3 dias)
         ▼
-Servidor baixa o STL (e o GLB) do Meshy e guarda no armazenamento privado
-        │   (links de provedor expiram: a cópia é nossa)
-        ▼
-Painel mostra "Baixar STL" e "Baixar GLB" → o dono baixa e leva ao fatiador da impressora
+Painel mostra "Baixar STL" (nome CP-XXXXXX-Pet.stl) e "Baixar GLB"
 ```
 
-Por que só o dono dispara: cada geração **custa dinheiro**. Por isso o botão pede confirmação, não gera para pedido cancelado e "Gerar de novo" avisa que cobra outra vez. O painel soma o **custo de todas as tentativas** de cada escultura. Existe também `MODEL_AUTO` (`never`, `order` ou `confirmed`) para gerar sozinho em algum ponto do pedido; o padrão é `never`.
+- **Pedido ao Meshy:** `ai_model` = `MESHY_AI_MODEL`, **sem textura** (a peça é impressa numa cor só; com textura custaria 30 créditos em vez de 20), `target_formats: ["stl", "glb"]`.
+- **Escala:** a API não recebe a altura. O STL do Meshy vem em pé, centrado e numa unidade qualquer; o adaptador mede a altura (eixo Z) e escala por igual para a altura do tamanho escolhido. **A altura inclui a base** (falta o cliente confirmar se é assim que ele mede).
+- **Custo:** o Meshy só cobra a tarefa que termina (se falhar, os créditos voltam). O painel registra `créditos × MESHY_CREDIT_COST_CENTS`.
+- **Falhas:** imagem que não vira 3D (`invalid_input`, imagem complexa demais) aparece como recusa, com o motivo; erro do Meshy pode ser repetido. Sem créditos, chave errada ou muitas tarefas ao mesmo tempo viram avisos claros no painel. Instabilidade durante a geração não derruba nada: o painel continua perguntando.
 
-## O que já existe no código
+## Tamanho do arquivo
 
-- **O contrato:** `PrintModelProvider` em [`server/providers/types.ts`](../server/providers/types.ts). O adaptador implementa `submit` (recebe a imagem e a altura em mm, devolve um `jobId` e, se souber, o custo) e `poll` (devolve `processing` com `progress` opcional, `succeeded` com o `stl` e, se houver, o `glb`, ou `failed`).
-- **O servidor** (`server/services/model.ts`): cuida de guardar os arquivos, somar o custo, mostrar o andamento, tratar timeout e falha, e impedir geração em pedido cancelado. O adaptador não conhece nada disso.
-- **O painel** (`components/admin/OrderDetail.tsx`): tudo o que o dono vê.
-- **O registro:** em [`server/providers/index.ts`](../server/providers/index.ts), cada provedor é uma entrada nomeada; escolhe-se com `MODEL_PROVIDER=meshy` quando o adaptador existir.
-- **Testes:** `server/__tests__/painel.test.ts` já cobre progresso, custo, falha, gerar de novo e pedido cancelado com o provedor simulado; o adaptador novo ganha testes com um servidor de mentira (sem gastar créditos).
+A malha completa do Meshy tem cerca de **1 milhão de triângulos (STL de ~48 MB)**, quase no limite de **50 MB por arquivo do Supabase gratuito**. Por isso o padrão pede uma malha de **300 mil triângulos (STL de ~15 MB)**, detalhada o bastante para peças de 10 a 25 cm.
 
-## O que o adaptador do Meshy vai fazer
+Para o máximo de detalhe, use `MESHY_TARGET_POLYCOUNT=0` (malha completa). Isso precisa do Supabase pago (arquivos maiores que 50 MB) e ocupa mais espaço: cada escultura guarda STL e GLB.
 
-1. **Criar a tarefa** a partir da imagem aprovada (enviada como arquivo ou por um link temporário assinado do nosso armazenamento, conforme a API aceitar).
-2. **Acompanhar** até terminar, repassando o andamento (a barra do painel) e o custo.
-3. **Baixar o resultado** e entregar ao servidor o STL (e o GLB para visualização). Se a API só devolver outros formatos (GLB, OBJ…), o adaptador converte para STL.
-4. **Preparar para imprimir**, se o resultado do Meshy precisar: malha fechada, base plana, escala pela altura escolhida (`heightMm`). Fica **dentro do adaptador**; o servidor só espera um STL no fim.
-5. **Mapear as falhas:** imagem recusada ou sem conseguir virar 3D (`rejected`, o painel mostra o motivo e oferece tentar de novo) e erro do provedor ou da rede (`provider_error`).
+**Espaço:** com 300 mil triângulos, cada escultura ocupa ~20 MB (STL + GLB). O Supabase gratuito tem 1 GB no total (fotos, prévias e arquivos 3D). Acompanhe em Storage e, quando a peça já estiver impressa e entregue, os arquivos podem ser apagados.
 
-## O que eu preciso de você
+## Antes de imprimir
 
-1. **A chave de API do Meshy**: só em variável de ambiente (`MESHY_API_KEY`, na Netlify e no seu `.env.local`). **Não cole a chave no chat nem em arquivos do projeto.**
-2. **O plano** que você vai usar e **quanto custa cada geração** (créditos): com isso o painel mostra o custo certo e definimos o teto de gasto.
-3. **A documentação da API** (ou o link) e os formatos de saída que o seu plano libera (STL, GLB…), se há limite de tarefas ao mesmo tempo e o tempo médio de geração.
-4. **Duas ou três imagens de escultura aprovadas** (as prévias de pedidos de teste servem) e a **altura real** de cada uma, para afinar escala e base.
-5. **A impressora:** resina ou filamento e o volume máximo. Isso decide a espessura mínima das partes finas (orelhas, rabo, patas), o suporte e se vale reforçar a base.
+- Abra o STL no fatiador e confira: parede fina (orelhas, rabo), buracos na malha e a base. O painel mostra esse lembrete.
+- O nome em relevo na base da prévia nem sempre vem nítido no 3D: se precisar, acrescente o texto no fatiador.
+- Comece com uma peça pequena de teste para validar escala e acabamento na sua impressora.
 
-## Limites que vale saber antes de ligar
+## Testes
 
-- **A qualidade do 3D a partir de uma imagem é variável.** O modelo tem de inventar o que a imagem não mostra (as costas, a parte de baixo). Por isso o ideal é a prévia ser de corpo inteiro, bem iluminada e com o pet de frente; o prompt da IA de imagem já favorece isso. Teste com os pets reais antes de prometer prazo ao cliente.
-- **O arquivo pode precisar de ajuste no fatiador** (parede fina, buraco na malha, base). O painel mostra o lembrete "Antes de imprimir"; o adaptador cuida do que for automático.
-- **Dinheiro:** defina o teto diário de gasto (`PREVIEW_DAILY_BUDGET_CENTS`) e acompanhe o custo por pedido no painel. Comece com **um pedido por vez**.
-- **Tempo:** a geração costuma levar minutos. O painel continua perguntando o andamento e o dono pode sair da página; em produção a chamada longa roda numa Background Function da Netlify (veja [`backend.md`](backend.md#como-ligar-uma-ia-de-verdade)).
-
-## Como vamos testar quando a chave chegar
-
-1. Adaptador rodando contra o servidor de mentira (testes automáticos, sem custo).
-2. Uma geração real com um pedido de teste, olhando o STL no fatiador sem imprimir.
-3. Duas peças impressas de verdade (tamanho pequeno e médio) para ajustar escala, base e espessura.
-4. Só então mudar `MODEL_PROVIDER=meshy` na Netlify. A faixa "Modo demonstração" some quando as duas IAs forem reais.
+`server/__tests__/meshy.test.ts` cobre o pedido enviado (imagem em data URI, sem textura, STL e GLB, malha simplificada ou completa), as recusas na criação (sem créditos, chave, ocupado), o andamento, a escala do STL (altura, base em Z = 0, centro) e as falhas da tarefa, sem rede e sem créditos. O fluxo do painel (progresso, custo, gerar de novo, pedido cancelado) é coberto por `server/__tests__/painel.test.ts` com o provedor simulado.

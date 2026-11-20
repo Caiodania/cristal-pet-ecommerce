@@ -3,8 +3,7 @@ import { Accent, Section, SectionHeader } from "@/components/ui/Section";
 
 /**
  * "Monte a sua": tamanho, tipo e cor com prévia ao vivo (components/store/
- * Playground.tsx). Medidas, preços e cores vêm de content/estatua.ts
- * (TODO-CLIENTE: valores reais).
+ * Playground.tsx). Medidas, preços e cores vêm de content/estatua.ts.
  */
 export function Products() {
   return (

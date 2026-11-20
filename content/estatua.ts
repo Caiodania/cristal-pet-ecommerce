@@ -1,7 +1,7 @@
-// Catálogo da escultura 3D. TODO-CLIENTE: os valores são provisórios até o dono
-// do cliente passar os dados reais. Preços e alturas NÃO foram inventados:
-// `null` significa "a definir" e a interface mostra "A definir"; enquanto
-// houver `null`, o total do carrinho aparece como "valor a combinar".
+// Catálogo da escultura 3D. Alturas e preços passados pelo cliente em 16/11/2026
+// (preço por tamanho, igual para qualquer tipo e cor; à vista ou em 6x sem juros).
+// Nada aqui é inventado: um `null` significa "a definir", a interface mostra
+// "A definir" e o total do carrinho aparece como "A combinar".
 //
 // Este arquivo é importado pelo site e pelo servidor (cálculo da estimativa).
 // Por isso só usa imports relativos e nenhuma API de navegador.
@@ -20,9 +20,9 @@ export type Size = {
   blurb: string;
   /** Altura relativa na ilustração de escala (0 a 1; a maior vale 1). */
   scale: number;
-  /** Altura da peça em centímetros. TODO-CLIENTE: depende da impressora. */
+  /** Altura da peça em centímetros (também vira a escala do arquivo 3D). */
   cm: number | null;
-  /** Preço em centavos. TODO-CLIENTE. */
+  /** Preço à vista, em centavos. */
   priceCents: number | null;
 };
 
@@ -52,12 +52,22 @@ export type Catalog = {
   sizes: Size[];
   poses: Pose[];
   colors: Color[];
-  /** Desconto (%) nas peças a partir da 2ª. null = sem oferta. TODO-CLIENTE. */
+  /**
+   * A escultura do voucher: sai só de presente, num pedido com voucher, e NÃO é
+   * vendida (fica fora de `sizes`, então não aparece na loja nem passa no preço).
+   * O cliente escolhe qual escultura do carrinho vira esta; o resto das escolhas
+   * (tipo, cor, nome) continua o da prévia. O id "mini" também está na
+   * create_order (0005_vouchers.sql): mudou aqui, mude lá.
+   */
+  voucherSize: { id: string; label: string; cm: number };
+  /** Desconto (%) nas esculturas a partir da 2ª. null = sem promoção (some do site inteiro). */
   secondPieceDiscountPct: number | null;
+  /** Em quantas parcelas sem juros dá para pagar (cada parcela = total ÷ parcelas). null = só à vista. */
+  installments: number | null;
 };
 
 export const catalog: Catalog = {
-  version: "provisorio-2",
+  version: "precos-2026-11-20",
 
   sizes: [
     {
@@ -65,46 +75,47 @@ export const catalog: Catalog = {
       label: "Pequena",
       blurb: "Cabe em qualquer cantinho, da mesa de trabalho à prateleira.",
       scale: 0.6,
-      cm: null,
-      priceCents: null,
+      cm: 15,
+      priceCents: 19900,
     },
     {
       id: "media",
       label: "Média",
       blurb: "Na medida certa para estantes e aparadores.",
       scale: 0.8,
-      cm: null,
-      priceCents: null,
+      cm: 20,
+      priceCents: 24000,
     },
     {
       id: "grande",
       label: "Grande",
       blurb: "Uma peça de destaque no centro da sala.",
       scale: 1,
-      cm: null,
-      priceCents: null,
+      cm: 25,
+      priceCents: 29900,
     },
   ],
 
+  // O preço é só pelo tamanho: nenhum tipo cobra a mais (acréscimo 0).
   // TODO-CLIENTE: confirmar quais tipos a impressora do dono consegue fazer.
   poses: [
     {
       id: "na-pose",
       label: "Pose da foto",
       description: "A escultura repete a postura do seu pet na foto.",
-      priceDeltaCents: null,
+      priceDeltaCents: 0,
     },
     {
       id: "sentado",
       label: "Sentado",
       description: "Sentadinho, de corpo inteiro: a pose mais clássica.",
-      priceDeltaCents: null,
+      priceDeltaCents: 0,
     },
     {
       id: "busto",
       label: "Busto",
       description: "Só cabeça e peito, com todo o destaque para o rosto.",
-      priceDeltaCents: null,
+      priceDeltaCents: 0,
     },
   ],
 
@@ -117,7 +128,13 @@ export const catalog: Catalog = {
     { id: "marrom", label: "Marrom", description: "Marrom de cacau, lembra a cerâmica.", swatch: "#8a5230" },
   ],
 
-  secondPieceDiscountPct: null,
+  // Presente do voucher (pedido do cliente, 20/11/2026): uma escultura de 10 cm, que não é vendida.
+  voucherSize: { id: "mini", label: "Mini 10 cm", cm: 10 },
+
+  // "Leve 2 esculturas e ganhe 10% de desconto na segunda" (pedido do cliente, 20/11/2026):
+  // vale para todas as esculturas compradas a partir da 2ª.
+  secondPieceDiscountPct: 10,
+  installments: 6,
 };
 
 /** Dicas de foto (valem para a impressão 3D: um pet só, corpo inteiro). */

@@ -198,7 +198,12 @@ export function Dashboard() {
                     </td>
                     <td>
                       <span className="cell-label">Valor</span>
-                      <span>{formatCents(order.estimateCents)}</span>
+                      <span>
+                        {formatCents(order.estimateCents)}
+                        {order.voucherCode && (
+                          <span className="block text-sm font-semibold text-gold-deep">Voucher {order.voucherCode}</span>
+                        )}
+                      </span>
                     </td>
                     <td>
                       <span className="cell-label">Status</span>

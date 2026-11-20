@@ -89,6 +89,9 @@ export function AdminBar() {
           <Link href="/admin/contas" className={link}>
             Contas
           </Link>
+          <Link href="/admin/vouchers" className={link}>
+            Vouchers
+          </Link>
           <Link href="/" target="_blank" className={link}>
             Ver a loja<span className="sr-only"> (abre em nova aba)</span>
           </Link>

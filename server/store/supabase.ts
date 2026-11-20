@@ -11,6 +11,8 @@ import { ORDER_STATUSES, type ItemConfig, type OrderStatus } from "../../lib/loj
 import { HttpError } from "../http";
 import {
   QuotaExceededError,
+  isVoucherErrorCode,
+  voucherError,
   type NewOrder,
   type NewPreview,
   type OrderListFilter,
@@ -19,6 +21,7 @@ import {
   type ProfileRecord,
   type SessionRecord,
   type Store,
+  type VoucherRecord,
 } from "./types";
 
 type Row = Record<string, unknown>;
@@ -123,6 +126,8 @@ function toOrder(r: Row): OrderRecord {
     adminNotes: opt(r.admin_notes),
     estimateCents: (r.estimate_cents as number | null) ?? null,
     discountCents: (r.discount_cents as number) ?? 0,
+    voucherId: opt(r.voucher_id),
+    voucherCode: opt(r.voucher_code),
     consentAt: r.consent_at as string,
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
@@ -132,6 +137,20 @@ function toOrder(r: Row): OrderRecord {
 }
 
 const ORDER_SELECT = "*, order_items(*), order_events(*)";
+
+function toVoucher(r: Row): VoucherRecord {
+  return {
+    id: r.id as string,
+    code: r.code as string,
+    label: opt(r.label),
+    maxUses: r.max_uses as number,
+    uses: r.uses as number,
+    expiresAt: opt(r.expires_at),
+    active: r.active as boolean,
+    createdAt: r.created_at as string,
+    updatedAt: r.updated_at as string,
+  };
+}
 
 export function createSupabaseStore(url: string, serviceKey: string): Store {
   const db: SupabaseClient = createClient(url, serviceKey, {
@@ -387,6 +406,7 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
           notes: input.notes ?? null,
           estimate_cents: input.estimateCents,
           discount_cents: input.discountCents,
+          voucher_id: input.voucherId ?? null,
           consent_at: input.consentAt,
         },
         p_items: input.items.map((i) => ({
@@ -406,6 +426,9 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
         })),
       });
       if (error) {
+        // a função create_order recusa o voucher com o código do motivo (voucher_used_up…)
+        const voucherCode = error.message?.match(/voucher_[a-z_]+/)?.[0];
+        if (voucherCode && isVoucherErrorCode(voucherCode)) throw voucherError(voucherCode);
         // 23505 = unique_violation (prévia já usada em outro pedido, ou código repetido)
         if (error.code === "23505") {
           throw new HttpError(409, "conflict", "Uma das prévias já está em outro pedido.");
@@ -503,6 +526,90 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
         .maybeSingle();
       if (error) fail("buscar item", error);
       return data ? ((data as Row).order_id as string) : null;
+    },
+
+    // ───────── Vouchers ─────────
+
+    async createVoucher(input) {
+      const { data, error } = await db
+        .from("vouchers")
+        .insert({
+          code: input.code,
+          label: input.label ?? null,
+          max_uses: input.maxUses,
+          expires_at: input.expiresAt ?? null,
+        })
+        .select()
+        .single();
+      if (error) {
+        if (error.code === "23505") throw new HttpError(409, "voucher_exists", "Já existe um voucher com esse código.");
+        fail("criar voucher", error);
+      }
+      return toVoucher(data as Row);
+    },
+
+    async getVoucherByCode(code) {
+      const { data, error } = await db.from("vouchers").select("*").eq("code", code).maybeSingle();
+      if (error) fail("buscar voucher", error);
+      return data ? toVoucher(data as Row) : null;
+    },
+
+    async getVoucherById(id) {
+      const { data, error } = await db.from("vouchers").select("*").eq("id", id).maybeSingle();
+      if (error) fail("buscar voucher", error);
+      return data ? toVoucher(data as Row) : null;
+    },
+
+    async listVouchers({ q, limit, offset }) {
+      let query = db
+        .from("vouchers")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
+      // só letras, números, espaço e hífen (evita quebrar o filtro .or)
+      const needle = q?.replace(/[^\p{L}\p{N} -]/gu, "").trim();
+      if (needle) query = query.or(`code.ilike.%${needle}%,label.ilike.%${needle}%`);
+      const { data, count, error } = await query;
+      if (error) fail("listar vouchers", error);
+      return { rows: (data as Row[]).map(toVoucher), total: count ?? 0 };
+    },
+
+    async updateVoucher(id, patch) {
+      const row: Row = { updated_at: new Date().toISOString() };
+      if (patch.active !== undefined) row.active = patch.active;
+      if (patch.label !== undefined) row.label = patch.label;
+      if (patch.maxUses !== undefined) row.max_uses = patch.maxUses;
+      if (patch.expiresAt !== undefined) row.expires_at = patch.expiresAt;
+      const { data, error } = await db.from("vouchers").update(row).eq("id", id).select().maybeSingle();
+      if (error) fail("atualizar voucher", error);
+      if (!data) throw new HttpError(404, "not_found", "Voucher não encontrado.");
+      return toVoucher(data as Row);
+    },
+
+    async listVoucherRedemptions(voucherId) {
+      const { data, error } = await db
+        .from("voucher_redemptions")
+        .select("order_id, user_id, created_at, orders(code)")
+        .eq("voucher_id", voucherId)
+        .order("created_at", { ascending: false });
+      if (error) fail("listar usos do voucher", error);
+      return (data as Row[]).map((r) => ({
+        voucherId,
+        orderId: r.order_id as string,
+        orderCode: ((r.orders as Row | null)?.code as string | undefined) ?? "",
+        userId: opt(r.user_id),
+        at: r.created_at as string,
+      }));
+    },
+
+    async hasRedeemedVoucher(voucherId, userId) {
+      const { count, error } = await db
+        .from("voucher_redemptions")
+        .select("order_id", { count: "exact", head: true })
+        .eq("voucher_id", voucherId)
+        .eq("user_id", userId);
+      if (error) fail("conferir uso do voucher", error);
+      return (count ?? 0) > 0;
     },
   };
 }

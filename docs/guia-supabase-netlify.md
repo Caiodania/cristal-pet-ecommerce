@@ -1,6 +1,6 @@
 # Guia: ligar o banco (Supabase) ao site da Netlify e rodar os testes
 
-**Instalação existente:** o Supabase e a Netlify da loja já estão funcionando. Para adicionar quadros e Nano Banana, siga [a atualização desta versão](nano-banana.md): aplique somente a migration `0004_quadros.sql` depois das três existentes e publique o código. O roteiro abaixo é para uma instalação nova; não recrie o projeto nem as tabelas da loja.
+**Instalação existente:** o Supabase e a Netlify da loja já estão funcionando. Para adicionar quadros e Nano Banana, siga [a atualização desta versão](nano-banana.md): aplique somente a migration `0004_quadros.sql` depois das três existentes e publique o código. Para os **vouchers e a promoção da 2ª escultura**, aplique depois a `0005_vouchers.sql` ([detalhes](vouchers-e-promocao.md)). O roteiro abaixo é para uma instalação nova; não recrie o projeto nem as tabelas da loja.
 
 Ponto de partida: o site já está publicado na Netlify (`cristal-pet-ecommerce.netlify.app`) com o código que tem a loja e o login. Falta o **banco**. O banco é o **Supabase** (não é o "Dados e armazenamento" da Netlify, e o login também não é o "Identidade" da Netlify: não use esses dois).
 
@@ -22,8 +22,9 @@ Tempo: uns 30 a 40 minutos.
 1. No menu da esquerda: **SQL Editor** → **New query**.
 2. Abra no GitHub o arquivo `supabase/migrations/0001_init.sql` do seu repositório, clique em **Raw**, copie tudo e cole no editor. Clique **Run**. Deve aparecer *Success. No rows returned*.
 3. Nova query, agora com o conteúdo de `supabase/migrations/0002_contas.sql`. **Run**.
-4. Nova query com o conteúdo de `supabase/migrations/0003_envio.sql` (endereço de entrega do pedido). **Run**. *Se você já tinha rodado a 0001 e a 0002, só esta é nova.*
-5. Confira: **Table Editor** deve listar `previews`, `orders`, `order_items`, `order_events`, `profiles` e `customer_sessions`; **Storage** deve ter o bucket `cristal-pet` (privado).
+4. Nova query com o conteúdo de `supabase/migrations/0003_envio.sql` (endereço de entrega do pedido). **Run**.
+5. Depois, na ordem, `0004_quadros.sql` (quadros) e `0005_vouchers.sql` (vouchers). **Run** em cada uma. *Numa instalação que já funciona, rode só as que ainda não rodou.*
+6. Confira: **Table Editor** deve listar `previews`, `orders`, `order_items`, `order_events`, `profiles` e `customer_sessions`; **Storage** deve ter o bucket `cristal-pet` (privado).
 
 Se der erro dizendo que algo "already exists", você rodou o mesmo arquivo duas vezes: ignore. Os avisos de "RLS enabled, no policy" são esperados: é de propósito (só o servidor acessa as tabelas).
 

@@ -42,6 +42,13 @@ export type ServerConfig = {
   geminiTimeoutMs: number;
   /** Reserva conservadora por tentativa, em centavos de real; não é uma fatura do Google. */
   geminiEstimatedCostCents: number;
+  meshyApiKey?: string;
+  /** Modelo do Meshy (ex.: meshy-7.1). */
+  meshyAiModel: string;
+  /** Triângulos do STL (100 a 300000); 0 = malha completa do Meshy, sem simplificar. */
+  meshyTargetPolycount: number;
+  /** Quanto custa um crédito do Meshy, em centavos de real (0 = não contar o custo). */
+  meshyCreditCostCents: number;
   /** Quando gerar o arquivo 3D sozinho: nunca (só pelo painel), ao receber o pedido, ou ao confirmar. */
   modelAuto: "never" | "order" | "confirmed";
   /** Imagens de referência de estilo enviadas à IA junto com a foto (caminhos relativos). */
@@ -138,6 +145,10 @@ export function loadConfig(env: Env = process.env): ServerConfig {
     geminiImageModel: env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image",
     geminiTimeoutMs,
     geminiEstimatedCostCents: int(env.GEMINI_ESTIMATED_COST_CENTS, 0),
+    meshyApiKey: env.MESHY_API_KEY || undefined,
+    meshyAiModel: env.MESHY_AI_MODEL || "meshy-7.1",
+    meshyTargetPolycount: int(env.MESHY_TARGET_POLYCOUNT, 300_000),
+    meshyCreditCostCents: Number(env.MESHY_CREDIT_COST_CENTS || 0),
     modelAuto: (["never", "order", "confirmed"].includes(env.MODEL_AUTO ?? "")
       ? env.MODEL_AUTO
       : "never") as ServerConfig["modelAuto"],

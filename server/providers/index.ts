@@ -10,6 +10,7 @@
 
 import type { ServerConfig } from "../env";
 import { createMockImageProvider, createMockModelProvider } from "./mock";
+import { createMeshyProvider } from "./meshy";
 import { createNanoBananaProvider } from "./nano-banana";
 import type { ImageProvider, PrintModelProvider } from "./types";
 
@@ -21,7 +22,7 @@ const imageProviders: Record<string, (config: ServerConfig) => ImageProvider> = 
 
 const modelProviders: Record<string, (config: ServerConfig) => PrintModelProvider> = {
   mock: (config) => createMockModelProvider(config.mockDelayMs),
-  // exemplo: meshy: (config) => createMeshyProvider(process.env.MESHY_API_KEY!),
+  meshy: (config) => createMeshyProvider(config),
 };
 
 export type Providers = { image: ImageProvider; model: PrintModelProvider };

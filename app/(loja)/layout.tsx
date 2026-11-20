@@ -2,6 +2,7 @@ import { AuthDialogHost } from "@/components/conta/AuthDialog";
 import { DemoBanner } from "@/components/layout/DemoBanner";
 import { ScrollProgress } from "@/components/layout/ScrollProgress";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
+import { PromoBar } from "@/components/layout/PromoBar";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { WhatsAppFloat } from "@/components/ui/WhatsAppFloat";
@@ -12,6 +13,7 @@ export default function LojaLayout({ children }: { children: React.ReactNode }) 
     // no celular a barra de abas fixa ocupa 4rem no rodapé
     <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <ScrollProgress />
+      <PromoBar />
       <SiteHeader />
       <DemoBanner />
       {children}

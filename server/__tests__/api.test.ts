@@ -278,9 +278,9 @@ describe("pedido", () => {
     assert.equal(res.status, 201);
     assert.match(res.body.order.code, /^CP-[A-HJ-NP-Z2-9]{6}$/);
     assert.ok(res.body.token.length >= 30);
-    // catálogo provisório sem preços: valor "a combinar"
-    assert.equal(res.body.order.estimateCents, null);
-    assert.equal(res.body.order.items[0].unitCents, null);
+    // o preço vem do catálogo (Média = R$ 240,00), não do que o navegador mandou
+    assert.equal(res.body.order.estimateCents, 24000);
+    assert.equal(res.body.order.items[0].unitCents, 24000);
     assert.equal(res.body.order.status, "new");
     assert.equal(res.body.order.items[0].poseId, "sentado");
     assert.equal(res.body.order.items[0].petName, "Thor");

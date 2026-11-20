@@ -85,7 +85,7 @@ const call = async (method: string, path: string, init: { json?: unknown; body?:
 const password = "Check-" + Math.random().toString(36).slice(2, 12) + "9";
 const options = { sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Teste" };
 const db = createClient(url, key, { auth: { persistSession: false } });
-const created = { orderCode: "", previewIds: [] as string[], paths: [] as string[], userId: "", ownerId: "" };
+const created = { orderCode: "", voucherOrderCode: "", voucherId: "", previewIds: [] as string[], paths: [] as string[], userId: "", ownerId: "" };
 const address = {
   cep: "13330-000",
   street: "Rua México",
@@ -209,6 +209,31 @@ try {
   if (after.status === 201) created.previewIds.push(after.data.id);
   step("cota: com o bônus, a conta volta a poder gerar", after.status === 201, `status ${after.status}`);
 
+  // 7b. voucher (migration 0005): o dono cria, o cliente usa, o banco conta o uso na mesma transação do pedido
+  const voucher = await call("POST", "/api/admin/vouchers", { cookie: admin, json: { label: "check:supabase", maxUses: 1 } });
+  step("voucher: o dono cria (tabela vouchers)", voucher.status === 201 && /^AUMOR-/.test(voucher.data.code ?? ""), JSON.stringify(voucher.data));
+  created.voucherId = voucher.data.id ?? "";
+  if (after.status === 201 && voucher.status === 201) {
+    await call("PUT", `/api/previews/${after.data.id}/photo`, { cookie, body: jpeg });
+    await call("POST", `/api/previews/${after.data.id}/start`, { cookie });
+    const free = await call("POST", "/api/orders", {
+      cookie,
+      json: {
+        previewIds: [after.data.id],
+        customer: { name: "Teste Automático", phone: "19999991234", delivery: "retirada" },
+        consent: true,
+        voucherCode: voucher.data.code,
+        voucherPreviewId: after.data.id,
+      },
+    });
+    created.voucherOrderCode = free.data.order?.code ?? "";
+    step("voucher: a escultura sai em 10 cm, de graça, e o pedido guarda o código (função create_order da 0005)", free.status === 201 && free.data.order?.estimateCents === 0 && free.data.order?.voucherCode === voucher.data.code && free.data.order?.items?.[0]?.sizeId === "mini", JSON.stringify(free.data).slice(0, 200));
+    const used = await call("GET", `/api/admin/vouchers?q=${voucher.data.code}`, { cookie: admin });
+    step("voucher: o uso é contado e o pedido aparece no voucher", used.data.vouchers?.[0]?.uses === 1 && used.data.vouchers?.[0]?.redemptions?.[0]?.orderCode === created.voucherOrderCode, JSON.stringify(used.data).slice(0, 200));
+    const check = await call("POST", "/api/vouchers/check", { cookie, json: { code: voucher.data.code } });
+    step("voucher: usado, o carrinho avisa que acabou", check.status === 409, `status ${check.status} ${JSON.stringify(check.data)}`);
+  }
+
   // 8. arquivo 3D
   const itemId = confirmed.data.items?.[0]?.id as string;
   const model = `/api/admin/orders/${orderId}/items/${itemId}/model`;
@@ -235,6 +260,9 @@ try {
   // limpeza: nada do teste fica no seu banco
   try {
     if (created.orderCode) await db.from("orders").delete().eq("code", created.orderCode);
+    // o pedido leva o registro de uso junto (cascata); depois o voucher pode ser apagado
+    if (created.voucherOrderCode) await db.from("orders").delete().eq("code", created.voucherOrderCode);
+    if (created.voucherId) await db.from("vouchers").delete().eq("id", created.voucherId);
     for (const previewId of created.previewIds) {
       const { data } = await db.from("previews").select("photo_path,image_path,stl_path,glb_path").eq("public_id", previewId).maybeSingle();
       for (const p of Object.values(data ?? {})) if (typeof p === "string") created.paths.push(p);

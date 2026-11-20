@@ -3,6 +3,7 @@
 // esta interface, então trocar de banco é trocar um arquivo.
 
 import type { Address, DeliveryMethod, ItemConfig, ModelStatus, OrderStatus, PreviewStatus } from "../../lib/loja/tipos";
+import { HttpError } from "../http";
 
 /** A conta de um cliente (o login em si vive no Supabase Auth; aqui ficam os dados da loja). */
 export type ProfileRecord = {
@@ -101,7 +102,11 @@ export type OrderRecord = {
   notes?: string;
   adminNotes?: string;
   estimateCents: number | null;
+  /** Desconto da promoção da 2ª escultura. */
   discountCents: number;
+  /** Voucher usado no pedido (a escultura de presente é o item no tamanho Mini). */
+  voucherId?: string;
+  voucherCode?: string;
   consentAt: string;
   createdAt: string;
   updatedAt: string;
@@ -126,7 +131,66 @@ export type ProfileWithUsage = ProfileRecord & { previewsUsed: number; orderCoun
 export type NewOrder = Omit<
   OrderRecord,
   "id" | "createdAt" | "updatedAt" | "events" | "items" | "status"
-> & { items: (ItemConfig & Omit<OrderItemRecord, keyof ItemConfig | "id">)[] };
+> & {
+  items: (ItemConfig & Omit<OrderItemRecord, keyof ItemConfig | "id">)[];
+};
+
+// ───────── Vouchers ─────────
+
+/** Presente do dono: um código que vale uma escultura Mini de 10 cm, de graça, num pedido. */
+export type VoucherRecord = {
+  id: string;
+  /** Maiúsculas, números e hífen (único). */
+  code: string;
+  /** Para quem ou por quê (só o dono vê). */
+  label?: string;
+  /** Quantos pedidos podem usar; cada conta usa uma vez só. */
+  maxUses: number;
+  uses: number;
+  expiresAt?: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type NewVoucher = Pick<VoucherRecord, "code" | "label" | "maxUses" | "expiresAt">;
+
+/** O que o dono pode mudar depois de criar (o código, não: ele já foi divulgado). */
+export type VoucherPatch = {
+  active?: boolean;
+  label?: string | null;
+  maxUses?: number;
+  expiresAt?: string | null;
+};
+
+export type VoucherRedemptionRecord = {
+  voucherId: string;
+  orderId: string;
+  orderCode: string;
+  userId?: string;
+  at: string;
+};
+
+export type VoucherErrorCode =
+  | "voucher_invalid"
+  | "voucher_expired"
+  | "voucher_used_up"
+  | "voucher_already_used"
+  | "voucher_item_mismatch";
+
+const VOUCHER_MESSAGES: Record<VoucherErrorCode, string> = {
+  voucher_invalid: "Voucher não encontrado. Confira o código.",
+  voucher_expired: "Este voucher venceu.",
+  voucher_used_up: "Este voucher já foi usado.",
+  voucher_already_used: "Você já usou este voucher em outro pedido.",
+  voucher_item_mismatch: "Escolha no carrinho qual escultura vai ser a de 10 cm do voucher.",
+};
+
+/** A mesma resposta nos dois armazenamentos (e no carrinho, antes do pedido). */
+export const voucherError = (code: VoucherErrorCode) =>
+  new HttpError(code === "voucher_invalid" ? 404 : code === "voucher_item_mismatch" ? 400 : 409, code, VOUCHER_MESSAGES[code]);
+
+export const isVoucherErrorCode = (code: string): code is VoucherErrorCode => code in VOUCHER_MESSAGES;
 
 export type OrderListFilter = {
   status?: OrderStatus;
@@ -198,4 +262,18 @@ export interface Store {
   addOrderEvent(id: string, event: { status: OrderStatus; note?: string }): Promise<OrderRecord>;
   /** Id do pedido que já usa esta prévia, se houver. */
   findOrderIdByPreview(previewId: string): Promise<string | null>;
+
+  // Vouchers. O uso acontece dentro de createOrder (`voucherId`), de uma vez: confere
+  // ativo, validade, usos e "uma vez por conta", grava o pedido e conta o uso. Recusa
+  // com voucherError(...).
+  /** Código repetido → HttpError 409 `voucher_exists`. */
+  createVoucher(input: NewVoucher): Promise<VoucherRecord>;
+  getVoucherByCode(code: string): Promise<VoucherRecord | null>;
+  getVoucherById(id: string): Promise<VoucherRecord | null>;
+  /** Do mais novo para o mais antigo; busca por código ou rótulo. */
+  listVouchers(filter: { q?: string; limit: number; offset: number }): Promise<{ rows: VoucherRecord[]; total: number }>;
+  updateVoucher(id: string, patch: VoucherPatch): Promise<VoucherRecord>;
+  /** Pedidos que usaram o voucher, do mais novo para o mais antigo. */
+  listVoucherRedemptions(voucherId: string): Promise<VoucherRedemptionRecord[]>;
+  hasRedeemedVoucher(voucherId: string, userId: string): Promise<boolean>;
 }

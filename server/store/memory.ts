@@ -2,11 +2,13 @@
 // somem quando o processo reinicia; em produção use o Supabase (a configuração
 // recusa subir em produção com este).
 
+import { isVoucherGift } from "../../lib/loja/produtos";
 import { ORDER_STATUSES, type OrderStatus } from "../../lib/loja/tipos";
 import { uuid } from "../crypto";
 import { HttpError } from "../http";
 import {
   QuotaExceededError,
+  voucherError,
   type NewOrder,
   type NewPreview,
   type OrderListFilter,
@@ -15,6 +17,8 @@ import {
   type ProfileRecord,
   type SessionRecord,
   type Store,
+  type VoucherRecord,
+  type VoucherRedemptionRecord,
 } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -26,6 +30,14 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
   const orders = new Map<string, OrderRecord>(); // por id
   const profiles = new Map<string, ProfileRecord>(); // por id
   const sessions = new Map<string, SessionRecord>(); // por tokenHash
+  const vouchers = new Map<string, VoucherRecord>(); // por id
+  const redemptions: VoucherRedemptionRecord[] = [];
+
+  const mustVoucher = (id: string): VoucherRecord => {
+    const voucher = vouchers.get(id);
+    if (!voucher) throw new HttpError(404, "not_found", "Voucher não encontrado.");
+    return voucher;
+  };
 
   const mustOrder = (id: string): OrderRecord => {
     const order = orders.get(id);
@@ -225,18 +237,40 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
     // ───────── Pedidos ─────────
 
     async createOrder(input: NewOrder) {
+      // mesmas regras da função create_order do Postgres, tudo antes de gravar
+      const voucher = input.voucherId ? vouchers.get(input.voucherId) : undefined;
+      if (input.voucherId) {
+        if (!voucher || !voucher.active) throw voucherError("voucher_invalid");
+        if (voucher.expiresAt && Date.parse(voucher.expiresAt) < now().getTime()) throw voucherError("voucher_expired");
+        if (voucher.uses >= voucher.maxUses) throw voucherError("voucher_used_up");
+        if (input.userId && redemptions.some((r) => r.voucherId === voucher.id && r.userId === input.userId)) {
+          throw voucherError("voucher_already_used");
+        }
+      }
+      // a escultura de presente (Mini): exatamente uma com voucher, nenhuma sem
+      if (input.items.filter((item) => isVoucherGift(item)).length !== (voucher ? 1 : 0)) {
+        throw voucherError("voucher_item_mismatch");
+      }
+
       const created = now().toISOString();
       const id = uuid();
+      const { items, ...fields } = input;
       const order: OrderRecord = {
-        ...clone({ ...input, items: undefined }),
+        ...clone(fields),
+        voucherCode: voucher?.code,
         id,
         status: "new",
         createdAt: created,
         updatedAt: created,
-        items: input.items.map((item) => ({ ...clone(item), id: uuid() })),
+        items: items.map((item) => ({ ...clone(item), ...(isVoucherGift(item) ? { unitCents: 0 } : {}), id: uuid() })),
         events: [{ status: "new", at: created }],
       } as OrderRecord;
       orders.set(id, order);
+      if (voucher) {
+        voucher.uses += 1;
+        voucher.updatedAt = created;
+        redemptions.push({ voucherId: voucher.id, orderId: id, orderCode: order.code, userId: input.userId, at: created });
+      }
       return clone(order);
     },
 
@@ -300,6 +334,57 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
         if (o.items.some((i) => i.previewId === previewId)) return o.id;
       }
       return null;
+    },
+
+    // ───────── Vouchers ─────────
+
+    async createVoucher(input) {
+      if ([...vouchers.values()].some((v) => v.code === input.code)) {
+        throw new HttpError(409, "voucher_exists", "Já existe um voucher com esse código.");
+      }
+      const at = now().toISOString();
+      const voucher: VoucherRecord = { ...clone(input), id: uuid(), uses: 0, active: true, createdAt: at, updatedAt: at };
+      vouchers.set(voucher.id, voucher);
+      return clone(voucher);
+    },
+
+    async getVoucherByCode(code) {
+      for (const v of vouchers.values()) if (v.code === code) return clone(v);
+      return null;
+    },
+
+    async getVoucherById(id) {
+      const voucher = vouchers.get(id);
+      return voucher ? clone(voucher) : null;
+    },
+
+    async listVouchers({ q, limit, offset }) {
+      const needle = q?.trim().toLowerCase();
+      const all = [...vouchers.values()]
+        .filter((v) => !needle || v.code.toLowerCase().includes(needle) || v.label?.toLowerCase().includes(needle))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return { rows: all.slice(offset, offset + limit).map(clone), total: all.length };
+    },
+
+    async updateVoucher(id, patch) {
+      const voucher = mustVoucher(id);
+      if (patch.active !== undefined) voucher.active = patch.active;
+      if (patch.label !== undefined) voucher.label = patch.label ?? undefined;
+      if (patch.maxUses !== undefined) voucher.maxUses = patch.maxUses;
+      if (patch.expiresAt !== undefined) voucher.expiresAt = patch.expiresAt ?? undefined;
+      voucher.updatedAt = now().toISOString();
+      return clone(voucher);
+    },
+
+    async listVoucherRedemptions(voucherId) {
+      return redemptions
+        .filter((r) => r.voucherId === voucherId)
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map(clone);
+    },
+
+    async hasRedeemedVoucher(voucherId, userId) {
+      return redemptions.some((r) => r.voucherId === voucherId && r.userId === userId);
     },
   };
 }

@@ -231,7 +231,10 @@ export type OrderDto = {
   city?: string;
   /** Total estimado; null = valor a combinar no WhatsApp. */
   estimateCents: number | null;
+  /** Desconto da promoção (a partir da 2ª escultura). */
   discountCents: number;
+  /** Voucher usado no pedido (a escultura de presente é o item no tamanho Mini). */
+  voucherCode?: string;
   items: OrderItemDto[];
   timeline: OrderEventDto[];
 };
@@ -291,7 +294,46 @@ export type AdminOrderSummaryDto = {
   modelsReady: number;
   modelsRunning: number;
   estimateCents: number | null;
+  /** Código do voucher, quando o pedido usou um. */
+  voucherCode?: string;
   thumbUrl?: string;
+};
+
+// ───────── Vouchers (presente do dono: uma escultura Mini de 10 cm) ─────────
+
+/** Letras maiúsculas, números e hífen, de 4 a 24 caracteres (ex.: AUMOR-7K3M9Q). */
+export const VOUCHER_CODE_PATTERN = /^[A-Z0-9-]{4,24}$/;
+
+/** O que o cliente digita vira o formato guardado: sem espaços e em maiúsculas. */
+export const normalizeVoucherCode = (code: string) => code.replace(/\s+/g, "").toUpperCase();
+
+export type VoucherStatus = "active" | "used_up" | "expired" | "disabled";
+
+export const VOUCHER_STATUS_LABEL: Record<VoucherStatus, string> = {
+  active: "Ativo",
+  used_up: "Esgotado",
+  expired: "Vencido",
+  disabled: "Desativado",
+};
+
+/** Voucher aceito no carrinho (vale uma escultura Mini de 10 cm, de presente). */
+export type VoucherCheckDto = { code: string };
+
+export type AdminVoucherDto = {
+  id: string;
+  code: string;
+  /** Para quem ou por quê (só o dono vê). */
+  label?: string;
+  /** Quantos pedidos (de contas diferentes) podem usar. */
+  maxUses: number;
+  uses: number;
+  /** Último instante em que vale (fim do dia escolhido, horário de Brasília). */
+  expiresAt?: string;
+  active: boolean;
+  status: VoucherStatus;
+  createdAt: string;
+  /** Pedidos que usaram, do mais novo para o mais antigo. */
+  redemptions: { orderId: string; orderCode: string; at: string; accountEmail?: string }[];
 };
 
 export type AdminStatsDto = {

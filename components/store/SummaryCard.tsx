@@ -2,7 +2,8 @@
 
 import { SculptureIllustration } from "@/components/ui/illustrations";
 import { catalog } from "@/content/estatua";
-import { estimate, formatCents } from "@/lib/loja/estimativa";
+import { promo } from "@/content/promocao";
+import { estimate, formatCents, formatInstallments } from "@/lib/loja/estimativa";
 import type { ItemConfig } from "@/lib/loja/tipos";
 
 type Chosen = Partial<ItemConfig>;
@@ -80,10 +81,15 @@ export function SummaryCard({ chosen, photoUrl, previewUrl }: SummaryCardProps) 
 
       <div className="mt-4 rounded-soft bg-gold-mist p-3">
         <p className="flex justify-between gap-3">
-          <span className="text-ink-soft">Valor estimado</span>
+          <span className="text-ink-soft">Valor</span>
           <strong>{complete ? formatCents(total ?? null) : "—"}</strong>
         </p>
-        <p className="mt-1 text-xs text-ink-soft">O valor final é combinado no WhatsApp.</p>
+        <p className="mt-1 text-xs text-ink-soft">
+          {complete && formatInstallments(total ?? null)
+            ? `À vista ou ${formatInstallments(total ?? null)}. O frete é combinado no WhatsApp.`
+            : "O valor final é combinado no WhatsApp."}
+        </p>
+        {promo && <p className="mt-2 text-xs font-bold text-pink-deep">{promo.headline}.</p>}
       </div>
     </aside>
   );

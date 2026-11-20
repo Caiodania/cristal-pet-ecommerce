@@ -9,7 +9,7 @@ import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Lightbox, type LightboxImage } from "@/components/ui/Lightbox";
 import { Alert, Loading, StatusBadge, Timeline, formatDateTime } from "@/components/ui/Status";
 import { DownloadIcon } from "@/components/ui/icons";
-import { productDetails, productLabel } from "@/lib/loja/produtos";
+import { isVoucherGift, productDetails, productLabel } from "@/lib/loja/produtos";
 import { site } from "@/content/site";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { formatCents } from "@/lib/loja/estimativa";
@@ -369,10 +369,29 @@ function ShippingCard({ order }: { order: AdminOrderDto }) {
           <span className="font-semibold">Observação do cliente:</span> {order.notes}
         </p>
       )}
-      <p className="flex justify-between border-t border-line pt-3">
-        <span className="text-ink-soft">Valor estimado</span>
-        <strong>{formatCents(order.estimateCents)}</strong>
-      </p>
+      <div className="grid gap-1 border-t border-line pt-3">
+        {order.voucherCode && (
+          <p className="flex justify-between gap-3 text-sm">
+            <span className="text-ink-soft">
+              Voucher{" "}
+              <Link href={`/admin/vouchers?q=${encodeURIComponent(order.voucherCode)}`} className="font-semibold text-pink-deep underline underline-offset-4">
+                {order.voucherCode}
+              </Link>
+            </span>
+            <span className="whitespace-nowrap">escultura de 10 cm grátis</span>
+          </p>
+        )}
+        {order.discountCents > 0 && (
+          <p className="flex justify-between gap-3 text-sm">
+            <span className="text-ink-soft">Desconto da 2ª escultura</span>
+            <span className="whitespace-nowrap">− {formatCents(order.discountCents)}</span>
+          </p>
+        )}
+        <p className="flex justify-between">
+          <span className="text-ink-soft">Valor estimado</span>
+          <strong>{formatCents(order.estimateCents)}</strong>
+        </p>
+      </div>
     </Card>
   );
 }
@@ -566,7 +585,7 @@ export function OrderDetail() {
                       <h3 className="font-display text-2xl font-extrabold">
                         {productLabel(item)} {item.petName ? `de ${item.petName}` : "do pet"}
                       </h3>
-                      <p className="font-semibold">{formatCents(item.unitCents)}</p>
+                      <p className="font-semibold">{isVoucherGift(item) ? "Grátis (voucher)" : formatCents(item.unitCents)}</p>
                     </div>
                     <p className="text-ink-soft">
                       {productDetails(item)}

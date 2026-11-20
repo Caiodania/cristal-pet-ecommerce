@@ -2,6 +2,19 @@ import { catalog } from "../../content/estatua";
 import { portraitCatalog } from "../../content/quadros";
 import type { ItemConfig, ProductType } from "./tipos";
 
+/** Tamanho da escultura pelo id, incluindo o Mini do voucher (que não é vendido). */
+export function sculptureSize(sizeId: string): { label: string; cm: number | null } | undefined {
+  if (sizeId === catalog.voucherSize.id) return catalog.voucherSize;
+  return catalog.sizes.find((s) => s.id === sizeId);
+}
+
+/** A escultura de presente do voucher (tamanho Mini). */
+export const isVoucherGift = (config: ItemConfig): boolean =>
+  config.productType !== "quadro" && config.sizeId === catalog.voucherSize.id;
+
+/** A escultura escolhida para o voucher: as mesmas escolhas da prévia, no tamanho Mini. */
+export const asVoucherGift = (config: ItemConfig): ItemConfig => ({ ...itemConfigOf(config), sizeId: catalog.voucherSize.id });
+
 export const productType = (config: ItemConfig): ProductType => config.productType ?? "escultura";
 export const productLabel = (config: ItemConfig): string => config.productType === "quadro" ? "Quadro personalizado" : "Escultura 3D";
 
@@ -25,7 +38,7 @@ export function productDetails(config: ItemConfig): string {
     ].join(" · ");
   }
   return [
-    catalog.sizes.find((s) => s.id === config.sizeId)?.label ?? config.sizeId,
+    sculptureSize(config.sizeId)?.label ?? config.sizeId,
     catalog.poses.find((p) => p.id === config.poseId)?.label ?? config.poseId,
     catalog.colors.find((c) => c.id === config.colorId)?.label ?? config.colorId,
   ].join(" · ");
