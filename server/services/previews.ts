@@ -157,10 +157,18 @@ async function mustGet(ctx: Ctx, publicId: string, user: ProfileRecord): Promise
 
 // ───────── 1. criar ─────────
 
+/** Quadro fora de venda (content/quadros.ts): nem prévia (gasto com IA) nem pedido. */
+export function assertOnSale(ctx: Ctx, options: PreviewRecord["options"]): void {
+  if (options.productType === "quadro" && !ctx.config.portraitsEnabled) {
+    throw new HttpError(409, "product_unavailable", "Os quadros ainda não estão à venda. Por enquanto, a loja faz esculturas 3D.");
+  }
+}
+
 export async function createPreview(
   ctx: Ctx,
   input: { user: ProfileRecord; options: PreviewRecord["options"]; ip: string },
 ): Promise<PreviewDto> {
+  assertOnSale(ctx, input.options);
   const ipHash = ipHashOf(ctx, input.ip);
   await enforceQuotas(ctx, ipHash);
   const rec = await reserve(ctx, {
@@ -202,6 +210,7 @@ export async function uploadPhoto(
 
 export async function startPreview(ctx: Ctx, publicId: string, user: ProfileRecord): Promise<PreviewDto> {
   const rec = await mustGet(ctx, publicId, user);
+  assertOnSale(ctx, rec.options);
   const retryable = rec.status === "failed" && rec.errorCode !== "rejected";
   if (rec.status !== "queued" && !retryable) {
     throw new HttpError(409, "conflict", "Esta prévia já foi iniciada.");
@@ -297,6 +306,7 @@ export async function regeneratePreview(
 ): Promise<PreviewDto> {
   const source = await mustGet(ctx, publicId, input.user);
   if (!source.photoPath) throw new HttpError(409, "photo_missing", "Esta prévia não tem foto.");
+  assertOnSale(ctx, input.options ?? source.options);
 
   const ipHash = ipHashOf(ctx, input.ip);
   await enforceQuotas(ctx, ipHash);

@@ -23,6 +23,7 @@ import type {
   PreviewDto,
   SessionDto,
   VoucherCheckDto,
+  VoucherFilter,
 } from "./tipos";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -145,6 +146,12 @@ export const api = {
   checkVoucher: (code: string) => request<VoucherCheckDto>("POST", "/api/vouchers/check", { json: { code } }),
   getOrder: (code: string, token: string) =>
     request<OrderDto>("GET", `/api/orders/${encodeURIComponent(code)}${q({ t: token })}`),
+  /** O link de pagamento do pedido (Mercado Pago). */
+  payOrder: (code: string, token: string) =>
+    request<{ url: string }>("POST", `/api/orders/${encodeURIComponent(code)}/pay${q({ t: token })}`, { json: {} }),
+  /** Confere o pagamento no Mercado Pago e devolve o pedido atualizado. */
+  syncPayment: (code: string, token: string) =>
+    request<OrderDto>("POST", `/api/orders/${encodeURIComponent(code)}/payment/sync${q({ t: token })}`, { json: {} }),
 
   admin: {
     stats: () => request<AdminStatsDto>("GET", "/api/admin/stats"),
@@ -160,15 +167,34 @@ export const api = {
       request<AdminUserDto>("PATCH", `/api/admin/users/${id}`, { json: { bonusPreviews } }),
     updateOrder: (id: string, patch: { status?: OrderStatus; note?: string; adminNotes?: string }) =>
       request<AdminOrderDto>("PATCH", `/api/admin/orders/${id}`, { json: patch }),
+    syncPayment: (id: string) => request<AdminOrderDto>("POST", `/api/admin/orders/${id}/payment/sync`, { json: {} }),
     startModel: (id: string, itemId: string, opts: { regenerate?: boolean } = {}) =>
       request<ModelDto>("POST", `/api/admin/orders/${id}/items/${itemId}/model`, { json: opts }),
     model: (id: string, itemId: string) =>
       request<ModelDto>("GET", `/api/admin/orders/${id}/items/${itemId}/model`),
-    vouchers: (params: { q?: string; page?: number }) =>
-      request<{ vouchers: AdminVoucherDto[]; total: number; pageSize: number }>("GET", `/api/admin/vouchers${q(params)}`),
+    vouchers: (params: { q?: string; status?: VoucherFilter; page?: number }) =>
+      request<{ vouchers: AdminVoucherDto[]; total: number; pageSize: number; counts: Record<VoucherFilter, number> }>(
+        "GET",
+        `/api/admin/vouchers${q(params)}`,
+      ),
+    /** A lista inteira (sem os pedidos), para copiar, imprimir ou baixar. */
+    exportVouchers: (params: { q?: string; status?: VoucherFilter }) =>
+      request<{ vouchers: AdminVoucherDto[]; total: number }>("GET", `/api/admin/vouchers/export${q(params)}`),
     createVoucher: (input: { code?: string; label?: string; maxUses: number; expiresOn?: string }) =>
       request<AdminVoucherDto>("POST", "/api/admin/vouchers", { json: input }),
-    updateVoucher: (id: string, patch: { active?: boolean; label?: string | null; maxUses?: number; expiresOn?: string | null }) =>
-      request<AdminVoucherDto>("PATCH", `/api/admin/vouchers/${id}`, { json: patch }),
+    /** Vários códigos de uso único de uma vez (cada um é o presente de uma pessoa). */
+    createVoucherBatch: (input: { count: number; label?: string; expiresOn?: string }) =>
+      request<{ vouchers: AdminVoucherDto[] }>("POST", "/api/admin/vouchers/batch", { json: input }),
+    updateVoucher: (
+      id: string,
+      patch: {
+        active?: boolean;
+        label?: string | null;
+        maxUses?: number;
+        expiresOn?: string | null;
+        delivered?: boolean;
+        deliveredTo?: string | null;
+      },
+    ) => request<AdminVoucherDto>("PATCH", `/api/admin/vouchers/${id}`, { json: patch }),
   },
 };

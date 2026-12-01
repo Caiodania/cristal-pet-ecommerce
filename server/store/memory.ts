@@ -3,13 +3,15 @@
 // recusa subir em produção com este).
 
 import { isVoucherGift } from "../../lib/loja/produtos";
-import { ORDER_STATUSES, type OrderStatus } from "../../lib/loja/tipos";
+import { ORDER_STATUSES, VOUCHER_FILTERS, type OrderStatus, type VoucherFilter } from "../../lib/loja/tipos";
 import { uuid } from "../crypto";
 import { HttpError } from "../http";
 import {
   QuotaExceededError,
+  matchesVoucherFilter,
   voucherError,
   type NewOrder,
+  type NewVoucher,
   type NewPreview,
   type OrderListFilter,
   type OrderRecord,
@@ -32,6 +34,23 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
   const sessions = new Map<string, SessionRecord>(); // por tokenHash
   const vouchers = new Map<string, VoucherRecord>(); // por id
   const redemptions: VoucherRedemptionRecord[] = [];
+
+  /** Lote (ou um só): tudo ou nada, como o insert de várias linhas no Supabase. */
+  const createVouchers = async (inputs: NewVoucher[]): Promise<VoucherRecord[]> => {
+    const codes = new Set(inputs.map((i) => i.code));
+    if (codes.size !== inputs.length || [...vouchers.values()].some((v) => codes.has(v.code))) {
+      throw new HttpError(409, "voucher_exists", "Já existe um voucher com esse código.");
+    }
+    const at = now().toISOString();
+    const created = inputs.map((input): VoucherRecord => ({ ...clone(input), id: uuid(), uses: 0, active: true, createdAt: at, updatedAt: at }));
+    for (const voucher of created) vouchers.set(voucher.id, voucher);
+    return created.map(clone);
+  };
+
+  const searchMatches = (v: VoucherRecord, q?: string) => {
+    const needle = q?.trim().toLowerCase();
+    return !needle || [v.code, v.label, v.deliveredTo].some((text) => text?.toLowerCase().includes(needle));
+  };
 
   const mustVoucher = (id: string): VoucherRecord => {
     const voucher = vouchers.get(id);
@@ -329,6 +348,21 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
       return clone(order);
     },
 
+    async updateOrderPayment(id, payment, opts = {}) {
+      const order = mustOrder(id);
+      const at = now().toISOString();
+      Object.assign(order, clone(payment));
+      let confirmed = false;
+      if (opts.confirmNote !== undefined && order.status === "new") {
+        order.status = "confirmed";
+        order.events.push({ status: "confirmed", at, note: opts.confirmNote || undefined });
+        confirmed = true;
+      }
+      if (opts.event) order.events.push({ ...opts.event, at });
+      order.updatedAt = at;
+      return { order: clone(order), confirmed };
+    },
+
     async findOrderIdByPreview(previewId) {
       for (const o of orders.values()) {
         if (o.items.some((i) => i.previewId === previewId)) return o.id;
@@ -339,14 +373,10 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
     // ───────── Vouchers ─────────
 
     async createVoucher(input) {
-      if ([...vouchers.values()].some((v) => v.code === input.code)) {
-        throw new HttpError(409, "voucher_exists", "Já existe um voucher com esse código.");
-      }
-      const at = now().toISOString();
-      const voucher: VoucherRecord = { ...clone(input), id: uuid(), uses: 0, active: true, createdAt: at, updatedAt: at };
-      vouchers.set(voucher.id, voucher);
-      return clone(voucher);
+      return (await createVouchers([input]))[0];
     },
+
+    createVouchers,
 
     async getVoucherByCode(code) {
       for (const v of vouchers.values()) if (v.code === code) return clone(v);
@@ -358,12 +388,21 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
       return voucher ? clone(voucher) : null;
     },
 
-    async listVouchers({ q, limit, offset }) {
-      const needle = q?.trim().toLowerCase();
+    async listVouchers({ q, status, now: at, limit, offset }) {
+      const nowMs = Date.parse(at);
       const all = [...vouchers.values()]
-        .filter((v) => !needle || v.code.toLowerCase().includes(needle) || v.label?.toLowerCase().includes(needle))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        .filter((v) => searchMatches(v, q) && matchesVoucherFilter(v, status, nowMs))
+        // mais novo primeiro; no mesmo lote (mesmo instante), na ordem do código
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.code.localeCompare(b.code));
       return { rows: all.slice(offset, offset + limit).map(clone), total: all.length };
+    },
+
+    async countVouchers({ q, now: at }) {
+      const nowMs = Date.parse(at);
+      const found = [...vouchers.values()].filter((v) => searchMatches(v, q));
+      return Object.fromEntries(
+        VOUCHER_FILTERS.map((f) => [f, found.filter((v) => matchesVoucherFilter(v, f, nowMs)).length]),
+      ) as Record<VoucherFilter, number>;
     },
 
     async updateVoucher(id, patch) {
@@ -372,6 +411,8 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
       if (patch.label !== undefined) voucher.label = patch.label ?? undefined;
       if (patch.maxUses !== undefined) voucher.maxUses = patch.maxUses;
       if (patch.expiresAt !== undefined) voucher.expiresAt = patch.expiresAt ?? undefined;
+      if (patch.deliveredTo !== undefined) voucher.deliveredTo = patch.deliveredTo ?? undefined;
+      if (patch.deliveredAt !== undefined) voucher.deliveredAt = patch.deliveredAt ?? undefined;
       voucher.updatedAt = now().toISOString();
       return clone(voucher);
     },

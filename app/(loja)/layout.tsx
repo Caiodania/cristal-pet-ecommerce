@@ -5,6 +5,7 @@ import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { PromoBar } from "@/components/layout/PromoBar";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { VoucherBanner } from "@/components/layout/VoucherBanner";
 import { WhatsAppFloat } from "@/components/ui/WhatsAppFloat";
 
 // Área pública da loja: vitrine, personalizar, carrinho, pedidos e páginas legais.
@@ -15,6 +16,8 @@ export default function LojaLayout({ children }: { children: React.ReactNode }) 
       <ScrollProgress />
       <PromoBar />
       <SiteHeader />
+      {/* quem chegou pelo link do voucher do dono vê que o presente está guardado */}
+      <VoucherBanner />
       <DemoBanner />
       {children}
       <SiteFooter />

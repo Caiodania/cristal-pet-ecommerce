@@ -187,6 +187,7 @@ export async function myOrders(ctx: Ctx, user: ProfileRecord): Promise<MyOrderDt
     createdAt: o.createdAt,
     itemCount: o.items.length,
     estimateCents: o.estimateCents,
+    paymentStatus: o.paymentStatus,
   }));
 }
 

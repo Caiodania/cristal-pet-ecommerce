@@ -24,7 +24,7 @@ export const faq: FaqItem[] = [
   {
     question: "Como funciona o pedido da escultura?",
     answer:
-      "Você escolhe as opções, cria uma conta grátis, envia a foto do seu pet e vê a prévia da escultura. Se gostar, adiciona ao carrinho e envia o pedido para o nosso WhatsApp, onde combinamos pagamento e entrega diretamente com você.",
+      "Você escolhe as opções, cria uma conta grátis, envia a foto do seu pet e vê a prévia da escultura. Se gostar, adiciona ao carrinho, envia o pedido e paga pelo site (Pix ou cartão, pelo Mercado Pago). A entrega a gente combina com você no WhatsApp.",
   },
   {
     question: "Quanto custa a escultura? Quais são os tamanhos?",
@@ -61,16 +61,16 @@ export const faq: FaqItem[] = [
   {
     question: "Como é feito o pagamento?",
     answer:
-      "O pagamento é combinado diretamente com a gente pelo WhatsApp, depois que você envia o pedido. Você não cadastra cartão no site. A conta serve para gerar as prévias e acompanhar os pedidos.",
+      "Pelo site, com o Mercado Pago: Pix, cartão de crédito em até 6x ou saldo da conta. Os dados do cartão são digitados na página segura do Mercado Pago: a loja não vê nem guarda esses dados. O frete, se houver entrega, é combinado com você no WhatsApp.",
   },
   {
     question: "E o prazo e a entrega?",
     answer:
-      "Informamos o prazo de produção e combinamos a entrega com você quando fechamos o pedido pelo WhatsApp.",
+      "Depois do pagamento, informamos o prazo de produção e combinamos a entrega com você pelo WhatsApp.",
   },
   {
     question: "Preciso criar conta? Quantas prévias posso gerar?",
-    answer: `Você navega pelo site sem conta. Para gerar a prévia, cria uma conta grátis (e-mail e senha, ou Google). Cada conta pode gerar até ${previewsPerAccount} prévias sem pagar nada: se não gostar do resultado, gera outra. Precisa de mais? É só falar com a gente pelo WhatsApp. Só pede a escultura quem gostar.`,
+    answer: `Você navega pelo site sem conta. Para gerar a prévia, cria uma conta grátis, com e-mail e senha. Cada conta pode gerar até ${previewsPerAccount} prévias sem pagar nada: se não gostar do resultado, gera outra. Precisa de mais? É só falar com a gente pelo WhatsApp. Só pede a escultura quem gostar.`,
   },
   {
     question: "O que acontece com a foto do meu pet?",

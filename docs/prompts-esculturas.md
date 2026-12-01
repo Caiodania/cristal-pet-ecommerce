@@ -53,7 +53,7 @@ Troque `{NOME}` e `{CENA}` no prompt base e acrescente a descrição como primei
 - **Quantas?** Hoje há 4 prontas (Mel, Luna, Toby e Apolo): o hero usa a Mel e o carrossel mostra as quatro. Mais esculturas entram no carrossel sozinhas; as que faltam só aparecem como "em breve" se houver menos de quatro prontas.
 - **Pelo próprio sistema:** quando o adaptador do Gemini estiver ligado na loja (`server/providers/`), este mesmo prompt vira o `prompts.ts` da prévia do cliente.
 
-## Imagens das opções do configurador (cor, tipo, nome)
+## Imagens das opções do configurador (tipo, cor, nome)
 
 O configurador mostra uma imagem em cada opção, para o cliente ter noção do que está pedindo. Elas ficam em `public/images/opcoes/_originais/` e o `npm run esculturas` converte para o site (640 x 800, WebP).
 
@@ -62,21 +62,22 @@ O configurador mostra uma imagem em cada opção, para o cliente ter noção do 
 | `tipo-sentado` | passo "Tipo" | escultura sentada, corpo inteiro |
 | `tipo-busto` | passo "Tipo" | só cabeça e peito, na base |
 | `tipo-na-pose` | passo "Tipo" | uma pose que não é sentada (deitado, em pé), para mostrar que a foto manda |
-| `cor-branco`, `cor-bege`, `cor-cinza`, `cor-preto`, `cor-marrom` | passo "Cor" | **a mesma escultura e a mesma cena**, só mudando a cor do material |
 | `nome-exemplo` | passo "Nome" | close da base com o nome em alto-relevo |
 
-**Tipos atualizados com as imagens do cliente:** Luna deitada em `tipo-na-pose`, Apolo sentado em `tipo-sentado` e busto de Toby em `tipo-busto`. O processamento preserva as fotos completas em WebP 640×800, sem cortar a escultura ou a base. `node scripts/opcoes-ilustrativas.mjs` mantém os tipos já existentes; `nome-exemplo` e as cinco cores continuam como referências provisórias da Mel (os recolores simulam o tom, não são peças reais).
+**Tipos atualizados com as imagens do cliente:** Luna deitada em `tipo-na-pose`, Apolo sentado em `tipo-sentado` e busto de Toby em `tipo-busto`. O processamento preserva as fotos completas em WebP 640×800, sem cortar a escultura ou a base. `node scripts/opcoes-ilustrativas.mjs` mantém os tipos já existentes; `nome-exemplo` continua como referência provisória da Mel.
 
-Na vitrine, `SculpturePreview` aplica a cor do material apenas na escultura e na base, usando as máscaras vetoriais em `public/images/opcoes/mascaras/`. Ao substituir uma foto de tipo, alinhe novamente sua máscara ao WebP final de 640×800 e ajuste a faixa de luminosidade do componente. O cenário usa sempre a fotografia original, sem filtro.
+**As cores não têm imagem própria.** Na vitrine e nos cartões do passo "Cor", `SculpturePreview` pinta a escultura do tipo escolhido com a cor do filamento, só dentro da máscara da peça e da base (`public/images/opcoes/mascaras/`). O cenário usa sempre a fotografia original, sem filtro. A conta fica em `lib/loja/material.ts`: a cor medida do filamento (`swatch` em `content/estatua.ts`) aparece no tom médio da peça, a sombra escurece, a luz clareia e o acabamento acetinado (PLA comum) brilha um pouco mais que o fosco. Nos cartões pequenos aparece só a peça, ampliada (recorte por tipo no componente).
 
-**Para trocar por imagens de verdade:** gere no Gemini com a escultura da Mel anexada como referência de estilo, salve com o **mesmo nome** e rode `npm run esculturas`. Para as cores ficarem comparáveis, use o mesmo cachorro e a mesma cena nas cinco; só troque a cor no prompt:
+Ao substituir uma foto de tipo, alinhe novamente sua máscara ao WebP final de 640×800 (o traço de 2,4 px no contorno alarga a máscara para cobrir a borda da cor original), ajuste a faixa de luminosidade do tipo em `lib/loja/material.ts` e o recorte em `SculpturePreview`, e mude o `?v=` da máscara no componente.
+
+**Para trocar por imagens de verdade:** gere no Gemini com a escultura da Mel anexada como referência de estilo, salve com o **mesmo nome** e rode `npm run esculturas`:
 
 ```
 Using the attached sculpture only as a style reference (material finish,
 octagonal plinth, soft interior light, camera angle), create a product
 photograph of a hand-finished sculpture of a golden retriever, sitting, in
-uniform matte {COR} resin, on a low octagonal plinth of the same color, in a
+a single uniform {COR}, on a low octagonal plinth of the same color, in a
 bright out-of-focus living room. Vertical 4:5. No text, no people, no watermark.
 ```
 
-`{COR}`: `warm ivory white`, `warm sand beige`, `matte slate gray`, `deep matte black`, `earthy cocoa brown` (as mesmas descrições que a IA da prévia usa: `PROMPT_COLORS` em `server/providers/prompts.ts`). Para o busto, troque "sitting" por "bust: head, neck and upper chest only, resting on the plinth". Para `tipo-na-pose`, "lying down with front paws forward". Para `nome-exemplo`, "close-up of the plinth's front face with the word NOME in raised embossed serif capitals, a paw visible above".
+`{COR}`: a descrição que a IA da prévia usa para a cor (`describeMaterial` em `server/providers/prompts.ts`, com nome, hex e acabamento do filamento). Para o busto, troque "sitting" por "bust: head, neck and upper chest only, resting on the plinth". Para `tipo-na-pose`, "lying down with front paws forward". Para `nome-exemplo`, "close-up of the plinth's front face with the word NOME in raised embossed serif capitals, a paw visible above".

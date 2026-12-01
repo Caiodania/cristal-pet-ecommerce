@@ -1,5 +1,5 @@
 // Prompts enviados à IA de imagem. É AQUI que se garante que a prévia saia no
-// padrão da loja (escultura de resina fosca sobre base octogonal, nome em
+// padrão da loja (escultura na cor do filamento, sobre base octogonal, nome em
 // relevo, cena de interior) e que obedeça ao que o cliente escolheu no
 // configurador (pose, cor, nome).
 //
@@ -15,19 +15,42 @@
 // está em inglês. Ao afinar, mude PROMPT_VERSION: ela identifica qual versão
 // gerou cada prévia.
 
+import { catalog, type Color } from "../../content/estatua";
+import { relativeLuminance } from "../../lib/loja/cores";
 import type { PortraitOptions, StatueOptions } from "./types";
 
-export const PROMPT_VERSION = "estatua-v3";
+export const PROMPT_VERSION = "estatua-v4";
 export const PORTRAIT_PROMPT_VERSION = "quadro-v1";
 
-/** Como cada cor do catálogo é descrita ao modelo (chave = id da cor). */
+/**
+ * Como cada filamento é descrito ao modelo (chave = id da cor). O hex e o
+ * acabamento vêm do catálogo (`swatch` e `finish` em content/estatua.ts), então
+ * aqui fica só o nome da cor, em palavras que o modelo entende.
+ */
 export const PROMPT_COLORS: Record<string, string> = {
-  branco: "warm ivory white",
-  bege: "warm sand beige",
-  cinza: "matte slate gray",
-  preto: "deep matte black",
-  marrom: "earthy cocoa brown",
+  branco: "clean bright white", // PLA branco comum
+  bege: "pale fossil beige, a warm stone-khaki cream with a velvety touch", // PLA Premium Fóssil Velvet
+  marrom: "golden caramel, a warm honey-ochre tan", // PLA Matte Caramelo
+  cinza: "medium neutral gray, like smooth concrete", // PLA Matte Cinza
+  preto: "true jet black", // PLA preto comum
 };
+
+const PROMPT_FINISHES: Record<Color["finish"], string> = {
+  fosco: "a fully matte finish, no shine at all",
+  acetinado: "a satin finish: a soft, subtle sheen, never glossy",
+};
+
+/** A cor exata do filamento: nome, hex, acabamento e, no preto, a luz que não esconde o relevo. */
+export function describeMaterial(colorId: string, colorLabel: string): string {
+  const color = catalog.colors.find((c) => c.id === colorId);
+  const name = PROMPT_COLORS[colorId] ?? colorLabel.toLowerCase();
+  const hex = color ? ` (hex ${color.swatch.toUpperCase()})` : "";
+  const text = `${name}${hex}, with ${PROMPT_FINISHES[color?.finish ?? "fosco"]}`;
+  // filamento quase preto: sem essa luz, o relevo do pelo some na foto
+  return color && relativeLuminance(color.swatch) < 0.05
+    ? `${text}. Light it so soft highlights along the sculpted fur and edges keep every detail readable`
+    : text;
+}
 
 /** Uma frase por pose (chave = id do tipo). */
 export const PROMPT_POSES: Record<string, string> = {
@@ -62,7 +85,7 @@ export function buildStatuePrompt(
   options: PromptInput,
   { hasStyleReference = false }: { hasStyleReference?: boolean } = {},
 ): string {
-  const color = PROMPT_COLORS[options.colorId] ?? options.colorLabel.toLowerCase();
+  const color = describeMaterial(options.colorId, options.colorLabel);
   const pose = PROMPT_POSES[options.poseId] ?? `Pose: ${options.poseLabel.toLowerCase()}.`;
   const name = sanitizePetName(options.petName);
 
@@ -76,9 +99,10 @@ export function buildStatuePrompt(
       "Express markings and coat patterns only through the sculpted form, never through color. " +
       "Ignore the photo's background, leash, clothes and any other objects.",
 
-    // 3. material
-    `The sculpture is one solid piece in a uniform ${color} matte resin with a soft, slightly powdery ceramic-like finish: ` +
-      "no gloss, no painted details, no second color. Fur is sculpted as clean, flowing grooves and tufts.",
+    // 3. material: a cor exata do filamento escolhido
+    `The sculpture is one solid piece in a single uniform color, exactly this material: ${color}. ` +
+      "The whole piece is that one color: no painted details, no second color, no tinting, no color gradients. " +
+      "Smooth, refined surface. Fur is sculpted as clean, flowing grooves and tufts.",
 
     // 4. pose (escolha do cliente)
     pose,
@@ -104,8 +128,9 @@ export function buildStatuePrompt(
     parts.splice(
       1,
       0,
-      "The second image is a STYLE REFERENCE only: match its material finish, plinth shape, lighting, camera angle and " +
-        "interior mood. Do not copy its animal; the subject is the pet in the first image.",
+      "The second image is a STYLE REFERENCE only: match its sculpting style, plinth shape, lighting, camera angle and " +
+        "interior mood. Do not copy its animal; the subject is the pet in the first image. " +
+        "Do not copy its color or finish either: use only the material described in this text.",
     );
   }
   return parts.join(" ");

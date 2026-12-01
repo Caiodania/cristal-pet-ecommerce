@@ -1,58 +1,53 @@
 "use client";
 
 import { useId } from "react";
+import type { Color } from "@/content/estatua";
 import type { Img } from "@/content/images";
+import { materialRamp } from "@/lib/loja/material";
 
-// Faixas de luminosidade de cada fotografia. A normalização permite simular
-// materiais claros também no busto preto, preservando os detalhes do relevo.
-const tones: Record<string, { shadow: number; highlight: number; gamma?: number }> = {
-  "na-pose": { shadow: 0.2, highlight: 0.84 },
-  sentado: { shadow: 0.17, highlight: 0.7 },
-  busto: { shadow: 0.01, highlight: 0.8, gamma: 0.55 },
+// Recorte só da peça, para os cartões pequenos (passo da cor): sem o selo da foto
+// nem as faixas laterais. viewBox em 640 x 800 e o alinhamento que não corta a cabeça.
+const crops: Record<string, { viewBox: string; align: string }> = {
+  sentado: { viewBox: "51 115 538 600", align: "xMidYMin slice" },
+  busto: { viewBox: "51 135 538 600", align: "xMidYMin slice" },
+  "na-pose": { viewBox: "123 175 450 500", align: "xMidYMid slice" },
 };
-
-function materialRamp(hex: string, poseId: string) {
-  const rgb = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255);
-  const { shadow, highlight, gamma = 1 } = tones[poseId] ?? tones.sentado;
-  return rgb.map((channel) => Array.from({ length: 64 }, (_, index) => {
-    const light = Math.pow(Math.max(0, Math.min(1, (index / 63 - shadow) / (highlight - shadow))), gamma);
-    const middle = channel * 0.88;
-    const value = light < 0.6
-      ? channel * 0.24 + (middle - channel * 0.24) * (light / 0.6)
-      : middle + (channel + (1 - channel) * 0.2 - middle) * ((light - 0.6) / 0.4);
-    return value.toFixed(4);
-  }).join(" "));
-}
 
 /**
  * A foto original permanece intacta. Uma segunda camada usa a mesma imagem,
  * com a cor do material aplicada apenas dentro da máscara da escultura/base.
  * Cenário, textos da foto e sombras externas nunca passam pelo filtro.
+ * Sem `label`, a imagem é decorativa (o texto ao lado já diz a cor).
  */
 export function SculpturePreview({
   photo,
   poseId,
   tint,
+  finish = "fosco",
   label,
+  crop = false,
 }: {
   photo: Img;
   poseId: string;
   tint: string;
-  label: string;
+  finish?: Color["finish"];
+  label?: string;
+  /** Mostra só a peça, ampliada (cartões pequenos). */
+  crop?: boolean;
 }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const filterId = `material-${id}`;
   const maskId = `sculpture-${id}`;
-  const [red, green, blue] = materialRamp(tint, poseId);
+  const [red, green, blue] = materialRamp(tint, poseId, finish).map((table) => table.map((v) => v.toFixed(4)).join(" "));
+  const framing = crop ? crops[poseId] ?? crops.sentado : { viewBox: "0 0 640 800", align: "xMidYMid meet" };
 
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      role="img"
-      aria-label={label}
-      viewBox="0 0 640 800"
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+      viewBox={framing.viewBox}
       className="absolute inset-0 size-full"
-      preserveAspectRatio="xMidYMid meet"
+      preserveAspectRatio={framing.align}
     >
       <defs>
         <filter id={filterId} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
@@ -65,7 +60,7 @@ export function SculpturePreview({
           </feComponentTransfer>
         </filter>
         <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="800" style={{ maskType: "alpha" }}>
-          <image href={`/images/opcoes/mascaras/tipo-${poseId}.svg?v=20261112`} width="640" height="800" />
+          <image href={`/images/opcoes/mascaras/tipo-${poseId}.svg?v=20261120`} width="640" height="800" />
         </mask>
       </defs>
       <image href={photo.src} width="640" height="800" />

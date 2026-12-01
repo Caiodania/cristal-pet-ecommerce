@@ -1,6 +1,6 @@
-# AUmor de Patas · Esculturas e quadros pet
+# AUmor de Patas · Esculturas 3D de pets
 
-Loja de **esculturas 3D e quadros personalizados de pets**, com foco nas esculturas. O cliente envia a foto, vê a prévia e pede; esculturas são impressas em 3D pela loja e quadros são impressos e emoldurados por um parceiro. Pagamento e entrega são combinados pelo **WhatsApp**. A conta tem 3 prévias compartilhadas entre os dois produtos. Carrinho, pedido, acompanhamento e painel aceitam itens mistos.
+Loja de **esculturas 3D de pets**. **Os quadros estão pausados** (22/11/2026): o código continua pronto, mas escondido e recusado pelo servidor até o lançamento ([`docs/quadros.md`](docs/quadros.md)). O texto abaixo descreve o sistema completo, com os quadros. O cliente envia a foto, vê a prévia e pede; esculturas são impressas em 3D pela loja e quadros são impressos e emoldurados por um parceiro. O pagamento é pelo site (**Mercado Pago**: Pix ou cartão; veja `docs/mercado-pago.md`) e a entrega é combinada pelo **WhatsApp**; quadros, ainda sem preço, são combinados pelo WhatsApp. A conta tem 3 prévias compartilhadas entre os dois produtos. Carrinho, pedido, acompanhamento e painel aceitam itens mistos.
 
 **Atualização de quadros e Nano Banana:** a vitrine de quadros fica em `/quadros` e o configurador em `/quadros/personalizar`. O Supabase e a Netlify existentes são mantidos. Antes do deploy, aplique somente `supabase/migrations/0004_quadros.sql`; siga [a ativação do Nano Banana](docs/nano-banana.md) para as variáveis da função. Sem ativação, as prévias continuam explicitamente simuladas. O painel oferece foto, arte e especificações para encaminhamento manual ao parceiro; quadros não geram STL. Tamanhos, molduras e preços provisórios ficam em `content/quadros.ts`.
 

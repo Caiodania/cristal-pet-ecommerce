@@ -40,6 +40,20 @@ test("com voucher e promoção, a mensagem mostra o presente de 10 cm e o descon
   assert.match(message, /Total: R\$ 456,00/);
 });
 
+test("pedido só com a escultura do voucher: nada a pagar, a conversa é para combinar a entrega", () => {
+  const gift: ItemConfig = { sizeId: "mini", poseId: "sentado", colorId: "branco", petName: "Mel" };
+  const message = orderMessage({
+    code: "CP-123ABC",
+    items: [gift],
+    estimateCents: 0,
+    trackUrl: "https://loja.example/p",
+    voucherCode: "AUMOR-ABCD2345",
+  });
+  assert.match(message, /escultura de presente \(voucher\)\. Quero combinar a entrega/);
+  assert.match(message, /Total: grátis \(voucher\)/);
+  assert.doesNotMatch(message, /R\$ 0,00/);
+});
+
 test("plano B leva o código do voucher para o dono conferir", () => {
   const message = fallbackMessage([{ sizeId: "mini", poseId: "sentado", colorId: "branco", petName: "Mel" }], "AUMOR-ABCD2345");
   assert.match(message, /Mini 10 cm · Sentado · Branco · "Mel" \(presente do voucher\)/);
@@ -51,4 +65,18 @@ test("mensagem alternativa mantém especificações dos quadros e informa que n�
   assert.match(message, /não conseguiu registrar o pedido/);
   assert.match(message, /Quadro personalizado · 30 × 40 cm · Aquarela · Moldura madeira natural/);
   assert.doesNotMatch(message, /escultura 3D/i);
+});
+
+test("pago pelo site: a mensagem diz que já pagou (valor e forma) e pede para combinar a entrega", () => {
+  const message = orderMessage({
+    code: "CP-123ABC",
+    items: [items[0]],
+    estimateCents: 24000,
+    trackUrl: "https://loja.example/p",
+    paid: { cents: 24000, method: "pix" },
+  });
+  assert.match(message, /^Olá! Fiz e paguei um pedido/);
+  assert.match(message, /combinar a entrega/);
+  assert.match(message.replace(/\s/g, " "), /Pago no site: R\$ 240,00 \(Mercado Pago, Pix\)/);
+  assert.doesNotMatch(message, /à vista ou/);
 });

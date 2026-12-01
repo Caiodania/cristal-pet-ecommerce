@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Ctx } from "../context";
 import type { ImageProvider } from "../providers/types";
-import { CUSTOMER, OPTIONS, adminCookie, call, fakeJpeg, makeCtx, readyPreview } from "./helpers";
+import { CUSTOMER, OPTIONS, adminCookie, call, fakeJpeg, makeCtx as makeBaseCtx, readyPreview } from "./helpers";
+
+// Estes testes são do fluxo dos quadros, que ainda não estão à venda (content/quadros.ts):
+// ligam os quadros só aqui. O teste "quadros fora de venda" (no fim) cobre o site de hoje.
+const makeCtx = (env: Parameters<typeof makeBaseCtx>[0] = {}) => makeBaseCtx({ QUADROS_ENABLED: "1", ...env });
 
 const PORTRAIT = { productType: "quadro", sizeId: "30x40", styleId: "aquarela", frameId: "natural", petName: "Mel" };
 
@@ -187,5 +191,46 @@ describe("reserva e persistência da geração síncrona", () => {
     assert.equal(retry.status, 503);
     assert.equal(retry.body.error.code, "budget_exceeded");
     assert.equal(submitted, 1);
+  });
+});
+
+describe("quadros fora de venda (a loja de hoje: só esculturas)", () => {
+  it("o site e o servidor usam o mesmo interruptor (content/quadros.ts)", async () => {
+    const { portraitsOnSale } = await import("../../content/quadros");
+    assert.equal(makeBaseCtx().ctx.config.portraitsEnabled, portraitsOnSale);
+  });
+
+  it("recusa prévia, geração e pedido de quadro, sem gastar com IA; escultura segue normal", async () => {
+    // a prévia de quadro criada enquanto os quadros estavam à venda (ex.: antes de pausar)
+    const on = makeBaseCtx({ QUADROS_ENABLED: "1" });
+    const queued = await uploadedPreview(on.ctx);
+    const ready = await readyPreview(on.ctx, { options: PORTRAIT });
+    const sculpture = await readyPreview(on.ctx);
+    on.ctx.config.portraitsEnabled = false;
+    const { ctx } = on;
+    let submitted = 0;
+    const image = ctx.providers.image;
+    ctx.providers.image = { ...image, async submit(...args) { submitted++; return image.submit(...args); } };
+
+    const created = await call(ctx, "POST", "/api/previews", { json: { options: PORTRAIT } });
+    assert.equal(created.status, 409);
+    assert.equal(created.body.error.code, "product_unavailable");
+    assert.match(created.body.error.message, /ainda não estão à venda/);
+
+    const started = await call(ctx, "POST", `/api/previews/${queued}/start`);
+    assert.equal(started.status, 409);
+    assert.equal(started.body.error.code, "product_unavailable");
+    const again = await call(ctx, "POST", `/api/previews/${ready}/regenerate`, { json: {} });
+    assert.equal(again.status, 409);
+    assert.equal(submitted, 0);
+
+    const mixed = await call(ctx, "POST", "/api/orders", {
+      json: { previewIds: [sculpture, ready], customer: CUSTOMER, consent: true },
+    });
+    assert.equal(mixed.status, 409);
+    assert.equal(mixed.body.error.code, "product_unavailable");
+
+    const only = await call(ctx, "POST", "/api/orders", { json: { previewIds: [sculpture], customer: CUSTOMER, consent: true } });
+    assert.equal(only.status, 201, JSON.stringify(only.body));
   });
 });

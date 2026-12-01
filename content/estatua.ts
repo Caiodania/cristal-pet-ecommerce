@@ -40,8 +40,13 @@ export type Color = {
   label: string;
   /** Uma frase sobre a cor (cartão da cor). */
   description: string;
-  /** Cor do material impresso, em hexadecimal (mostrada na interface). */
+  /** Cor do filamento, em hexadecimal (bolinha da cor e simulação na foto). */
   swatch: string;
+  /**
+   * Acabamento do filamento: "fosco" (PLA Matte, Velvet) ou "acetinado" (PLA
+   * comum, com um leve brilho). Muda o brilho na simulação e o texto da IA.
+   */
+  finish: "fosco" | "acetinado";
   /** Selo opcional no cartão ("Mais vendida"…). Só use com dado real de venda. */
   badge?: string;
 };
@@ -67,7 +72,7 @@ export type Catalog = {
 };
 
 export const catalog: Catalog = {
-  version: "precos-2026-11-20",
+  version: "filamentos-2026-11-20",
 
   sizes: [
     {
@@ -119,13 +124,23 @@ export const catalog: Catalog = {
     },
   ],
 
-  // TODO-CLIENTE: cores reais do material (resina ou filamento).
+  // Os filamentos da impressora do dono (fotos das caixas, 20/11/2026). O swatch
+  // foi medido nas fotos, com a etiqueta branca da caixa como referência de luz.
+  // A IA da prévia recebe a mesma cor e o mesmo acabamento: PROMPT_COLORS em
+  // server/providers/prompts.ts. Filamento novo = uma cor aqui e uma linha lá.
+  // Os ids "bege" e "marrom" são de antes da troca: prévias, carrinhos e pedidos
+  // já gravados usam esses ids, por isso não mudam.
   colors: [
-    { id: "branco", label: "Branco", description: "Resina clara, que valoriza os detalhes do pelo.", swatch: "#f3f0e8" },
-    { id: "bege", label: "Bege", description: "Tom de areia, quente e acolhedor.", swatch: "#d6b98f" },
-    { id: "cinza", label: "Cinza", description: "Cinza chumbo, discreto e moderno.", swatch: "#8c8c8c" },
-    { id: "preto", label: "Preto", description: "Preto intenso, de muito contraste.", swatch: "#262626" },
-    { id: "marrom", label: "Marrom", description: "Marrom de cacau, lembra a cerâmica.", swatch: "#8a5230" },
+    // PLA branco comum
+    { id: "branco", label: "Branco", finish: "acetinado", description: "Branco puro, com um leve brilho que realça cada detalhe do pelo.", swatch: "#f2f2ef" },
+    // PLA Premium Fóssil Velvet (Voolt3D)
+    { id: "bege", label: "Fóssil", finish: "fosco", description: "Bege-pedra aveludado e fosco, quente e acolhedor.", swatch: "#c9b590" },
+    // PLA Matte Caramelo (Multfila)
+    { id: "marrom", label: "Caramelo", finish: "fosco", description: "Caramelo dourado e fosco, um tom de mel.", swatch: "#bd9a5c" },
+    // PLA Matte Cinza (Multfila)
+    { id: "cinza", label: "Cinza", finish: "fosco", description: "Cinza fosco de tom médio, discreto e moderno.", swatch: "#a5a4a0" },
+    // PLA preto comum
+    { id: "preto", label: "Preto", finish: "acetinado", description: "Preto clássico, com um leve brilho e muito contraste.", swatch: "#232325" },
   ],
 
   // Presente do voucher (pedido do cliente, 20/11/2026): uma escultura de 10 cm, que não é vendida.
@@ -161,8 +176,8 @@ export const passos = [
   },
   {
     number: "03",
-    title: "Combine pelo WhatsApp",
+    title: "Peça e pague",
     description:
-      "Envie o pedido pelo WhatsApp: combinamos pagamento e entrega com você, e a nossa equipe imprime a sua escultura.",
+      "Pague pelo site com Pix ou cartão, pelo Mercado Pago. A entrega a gente combina com você no WhatsApp, e a nossa equipe imprime a sua escultura.",
   },
 ];

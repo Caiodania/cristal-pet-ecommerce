@@ -10,22 +10,23 @@ No site gerado, cada espaço reservado leva `data-todo="…"` no HTML e aparece 
 
 ## Contas e chaves (para ligar o que já está pronto)
 
-- **Supabase:** projeto, as três migrations (`0001`, `0002` e `0003`) e as três chaves (URL, anon e service_role). Roteiro e verificação em [`backend.md`](backend.md#ligar-o-supabase).
-- **Login dos clientes (Supabase Auth):** ligar "Confirm email", cadastrar o endereço da loja e as páginas `/confirmar` e `/redefinir-senha` nas *Redirect URLs*, e configurar um **SMTP próprio** (Resend, Brevo, SES…): sem ele os e-mails de confirmação caem no spam e travam em poucos cadastros por hora. Passo a passo em [`backend.md`](backend.md#contas-e-login).
+- **Supabase:** projeto, as migrations (`0001` a `0007`; a `0006` é a do pagamento e a `0007`, a dos vouchers em lote) e as três chaves (URL, anon e service_role). Roteiro e verificação em [`backend.md`](backend.md#ligar-o-supabase).
+- **Login dos clientes (Supabase Auth):** ligar "Confirm email", cadastrar o endereço da loja e as páginas `/confirmar` e `/redefinir-senha` nas *Redirect URLs*, e configurar um **SMTP próprio** (Resend, Brevo, SES…): **sem ele ninguém de fora compra**: o e-mail padrão do Supabase só entrega para membros da equipe do projeto (e 2 por hora), e em 23/11/2026 a confirmação por e-mail estava ligada. O `check:supabase` não testa isso (cria contas já confirmadas): teste criando uma conta no site com um e-mail que não seja da equipe. Passo a passo em [`backend.md`](backend.md#contas-e-login).
 - **Login com Google (opcional):** criar o *OAuth client* no Google Cloud, colar no Supabase e definir `AUTH_GOOGLE=1`.
 - **Conta do dono:** definir `ADMIN_EMAILS` na Netlify e criar essa conta no Supabase (Authentication > Users > Add user, com *Auto Confirm* e senha forte) antes de divulgar o site. Detalhe e cuidados em [`guia-supabase-netlify.md`](guia-supabase-netlify.md#passo-5-variáveis-na-netlify). Depois: considerar login com Google e verificação em duas etapas nessa conta.
 - **Netlify:** site, variáveis de ambiente e domínio.
 - **IA de imagem (Gemini) e IA 3D (Meshy): ligadas** com as chaves do cliente (20/11/2026; testadas com uma geração real de cada). Falta cadastrar as variáveis na Netlify ([`nano-banana.md`](nano-banana.md) e [`meshy.md`](meshy.md)) e confirmar os valores de custo: a reserva por prévia (`GEMINI_ESTIMATED_COST_CENTS`), o teto diário (`PREVIEW_DAILY_BUDGET_CENTS`) e o preço do crédito do Meshy (`MESHY_CREDIT_COST_CENTS`). Configurar também orçamento e alertas no Google Cloud.
-- **Pagamento (Mercado Pago):** ainda não integrado. Para ligar é preciso o **Access Token** (o valor recebido parece ser só a Public Key) e decidir como o frete entra no pagamento.
+- **Pagamento (Mercado Pago): integrado** (22/11/2026, Checkout Pro; tokens de produção e de teste conferidos na API). Para ligar no site publicado: rodar a migration `0006_pagamentos.sql`, cadastrar `MERCADOPAGO_ACCESS_TOKEN` na Netlify e conferir na conta do Mercado Pago o **parcelamento sem juros** (o site anuncia 6x sem juros). O frete ainda é combinado no WhatsApp: quando houver regra de frete, ele pode entrar no pagamento. Passo a passo em [`mercado-pago.md`](mercado-pago.md).
+- **Quadros: pausados** (22/11/2026). A loja começa só com as esculturas; o código dos quadros continua pronto e escondido (`portraitsOnSale` em `content/quadros.ts`). Para lançar: [`quadros.md`](quadros.md).
 - **Cloudflare Turnstile** (gratuito): chaves de site e secreta. Recomendado em produção: protege o cadastro (onde se criam contas em massa para ganhar prévias).
 
 ## TODO-CLIENTE (informação)
 
 **Produto** (`content/estatua.ts`, tudo provisório até o dono passar)
-- Impressora: volume máximo e tipo (resina ou filamento); isso limita os tamanhos.
+- Impressora: volume máximo; isso limita os tamanhos. O material é filamento PLA (cores abaixo).
 - Tamanhos e preços: **feito** (16/11/2026, passado pelo Alexandre). Pequena 15 cm R$ 199,00 · Média 20 cm R$ 240,00 · Grande 25 cm R$ 299,00, à vista ou em 6x sem juros, o mesmo valor para qualquer tipo e cor (`content/estatua.ts`). Falta confirmar se a altura inclui a base e quanto custa o frete.
 - Tipos de escultura que a impressora consegue (hoje provisórios: corpo inteiro, sentado, busto). Hoje nenhum tipo cobra a mais: se algum tiver acréscimo, é o `priceDeltaCents` dele.
-- **Cores** reais do material (hoje provisórias: branco, cinza, preto).
+- Cores: **feito** (20/11/2026, fotos das caixas de filamento). Branco e preto (PLA comum), Fóssil (PLA Premium Fóssil Velvet, Voolt3D), Caramelo (PLA Matte Caramelo, Multfila) e Cinza (PLA Matte Cinza, Multfila). As cores na tela foram medidas nas fotos; se o dono achar algum tom diferente da peça impressa, ajuste o `swatch` em `content/estatua.ts`. Filamento novo = uma cor lá e uma linha em `PROMPT_COLORS`.
 - Plaquinha com o nome do pet: existe?
 - Prazo de produção. A oferta da 2ª peça está ligada: 10% em cada escultura comprada a partir da 2ª (confirmado em 20/11/2026; [detalhes](vouchers-e-promocao.md)).
 - Voucher: vale uma escultura **Mini de 10 cm** (não vendida). Falta confirmar se a Mini tem alguma restrição de tipo (ex.: busto ou corpo inteiro em 10 cm) e se a altura inclui a base.
@@ -52,5 +53,5 @@ No site gerado, cada espaço reservado leva `data-todo="…"` no HTML e aparece 
   Para acrescentar mais: gerar a imagem com os prompts de [`docs/prompts-esculturas.md`](prompts-esculturas.md),
   salvar em `public/images/esculturas/_originais/<id>.png` (ou .jpg) e rodar `npm run esculturas`.
   **Autorização dos tutores** (`TODO-CLIENTE`): confirmar o uso da foto e do nome de cada pet na vitrine; os nomes de Duque, Sol, Nina, Neve e Pipoca são de demonstração.
-- **Imagens das opções do configurador**: os três tipos já usam as fotos fornecidas pelo cliente — Luna (pose da foto), Apolo (sentado) e Toby (busto). As cores e o exemplo do nome continuam como referências provisórias da Mel. Para atualizar, veja o fim de [`prompts-esculturas.md`](prompts-esculturas.md).
+- **Imagens das opções do configurador**: os três tipos já usam as fotos fornecidas pelo cliente — Luna (pose da foto), Apolo (sentado) e Toby (busto). As cores pintam a escultura do tipo escolhido com a cor do filamento; o exemplo do nome continua como referência provisória da Mel. Para atualizar, veja o fim de [`prompts-esculturas.md`](prompts-esculturas.md).
 - Logo em alta resolução: o do cliente tem 1254 px e fundo branco; peça o arquivo vetorial (SVG/PDF) ou um PNG com fundo transparente maior, se tiver, e troque em `assets/marca/` (`npm run marca` refaz tudo). A imagem de compartilhamento (OG) e o favicon já saem do logo.

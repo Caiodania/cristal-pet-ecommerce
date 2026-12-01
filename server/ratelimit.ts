@@ -20,4 +20,9 @@ export function allow(key: string, limit: number, windowMs: number, now = Date.n
   return true;
 }
 
+/** Devolve a última tentativa contada: ela deu certo, não é alguém tentando adivinhar. */
+export function refund(key: string): void {
+  hits.get(key)?.pop();
+}
+
 export const resetRateLimits = () => hits.clear();

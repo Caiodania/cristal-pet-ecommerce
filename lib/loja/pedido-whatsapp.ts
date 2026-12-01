@@ -4,7 +4,7 @@
 import { site } from "../../content/site";
 import { buildWhatsAppUrl } from "../whatsapp";
 import { formatCents, formatInstallments } from "./estimativa";
-import type { ItemConfig } from "./tipos";
+import { paymentMethodLabel, type ItemConfig } from "./tipos";
 import { isVoucherGift, productDetails, productLabel } from "./produtos";
 
 function describe(item: ItemConfig): string {
@@ -25,18 +25,31 @@ export function orderMessage(input: {
   /** Desconto da promoção da 2ª escultura. */
   discountCents?: number;
   voucherCode?: string;
+  /** Já pago pelo site (Mercado Pago): a conversa é só para combinar a entrega. */
+  paid?: { cents: number; method?: string };
 }): string {
+  const method = paymentMethodLabel(input.paid?.method);
+  // só a escultura do voucher: nada a pagar, a conversa é para combinar a entrega
+  const gift = input.estimateCents === 0 && !!input.voucherCode;
   return [
-    "Olá! Fiz um pedido personalizado do meu pet pelo site.",
+    input.paid
+      ? "Olá! Fiz e paguei um pedido personalizado do meu pet pelo site. Quero combinar a entrega."
+      : gift
+        ? "Olá! Fiz pelo site o pedido da escultura de presente (voucher). Quero combinar a entrega."
+        : "Olá! Fiz um pedido personalizado do meu pet pelo site.",
     "",
     `Pedido: ${input.code}`,
     ...lines(input.items),
     "",
     ...(input.voucherCode ? [`Voucher ${input.voucherCode}: escultura de 10 cm de presente`] : []),
     ...(input.discountCents ? [`Desconto da 2ª escultura: − ${formatCents(input.discountCents)}`] : []),
-    input.estimateCents === null
-      ? `Valor: ${formatCents(null)} (a combinar aqui)`
-      : `Total: ${formatCents(input.estimateCents)} à vista${formatInstallments(input.estimateCents) ? ` ou ${formatInstallments(input.estimateCents)}` : ""}`,
+    input.paid
+      ? `Pago no site: ${formatCents(input.paid.cents)} (Mercado Pago${method ? `, ${method}` : ""})`
+      : gift
+        ? "Total: grátis (voucher)"
+        : input.estimateCents === null
+        ? `Valor: ${formatCents(null)} (a combinar aqui)`
+        : `Total: ${formatCents(input.estimateCents)} à vista${formatInstallments(input.estimateCents) ? ` ou ${formatInstallments(input.estimateCents)}` : ""}`,
     `Acompanhar: ${input.trackUrl}`,
   ].join("\n");
 }

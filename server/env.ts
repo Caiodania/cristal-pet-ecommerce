@@ -3,7 +3,8 @@
 // completa. Nada aqui tem prefixo NEXT_PUBLIC_: segredos nunca vão para o site.
 
 import { randomBytes } from "node:crypto";
-import { previewsPerAccount } from "../content/estatua";
+import { catalog, previewsPerAccount } from "../content/estatua";
+import { portraitsOnSale } from "../content/quadros";
 
 export type ServerConfig = {
   /** true em produção na Netlify (ou NODE_ENV=production). */
@@ -23,6 +24,11 @@ export type ServerConfig = {
   previewsPerAccount: number;
   /** Quanto dura o login do cliente neste aparelho, em dias. */
   userSessionTtlDays: number;
+  /**
+   * Quadros à venda (prévia e pedido). Vem de `portraitsOnSale` (content/quadros.ts),
+   * o mesmo valor que esconde os quadros no site. QUADROS_ENABLED=1|0 só para testes.
+   */
+  portraitsEnabled: boolean;
 
   // Painel do dono
   /**
@@ -55,6 +61,21 @@ export type ServerConfig = {
   styleReferenceFiles: string[];
   /** Só os provedores simulados: quanto demoram para "terminar". */
   mockDelayMs: number
+
+  // Pagamento
+  /**
+   * "mercadopago" (Checkout Pro), "mock" (simulado, só desenvolvimento) ou "none"
+   * (desligado: o pagamento é combinado no WhatsApp, como antes).
+   */
+  paymentProvider: "none" | "mock" | "mercadopago";
+  /** O Access Token em uso (o de produção, ou o de teste com MERCADOPAGO_TEST=1). */
+  mercadoPagoAccessToken?: string;
+  /** Credenciais de teste do Mercado Pago: ninguém paga de verdade. */
+  mercadoPagoTest: boolean;
+  /** Assinatura secreta dos avisos (Webhooks) do Mercado Pago; opcional. */
+  mercadoPagoWebhookSecret?: string;
+  /** Máximo de parcelas no cartão (o mesmo número que o site anuncia). */
+  paymentMaxInstallments: number;
 
   // Proteção de custo e abuso
   /** Teto de prévias por rede por dia (corta quem cria várias contas na mesma conexão). */
@@ -117,6 +138,31 @@ export function loadConfig(env: Env = process.env): ServerConfig {
     throw new Error("Configure ADMIN_SESSION_SECRET em produção.");
   }
 
+  // Pagamento: com o token na Netlify, o Mercado Pago liga sozinho (como o Supabase).
+  const mercadoPagoTest = env.MERCADOPAGO_TEST === "1";
+  const mercadoPagoAccessToken =
+    (mercadoPagoTest ? env.MERCADOPAGO_TEST_ACCESS_TOKEN : env.MERCADOPAGO_ACCESS_TOKEN) || undefined;
+  const paymentProvider = (env.PAYMENT_PROVIDER ||
+    (mercadoPagoAccessToken ? "mercadopago" : "none")) as ServerConfig["paymentProvider"];
+  if (!["none", "mock", "mercadopago"].includes(paymentProvider)) {
+    throw new Error(`PAYMENT_PROVIDER="${paymentProvider}" não existe. Use "mercadopago", "mock" ou "none".`);
+  }
+  if (paymentProvider === "mercadopago" && !mercadoPagoAccessToken) {
+    throw new Error(
+      mercadoPagoTest
+        ? "MERCADOPAGO_TEST=1 exige MERCADOPAGO_TEST_ACCESS_TOKEN (o Access Token de teste)."
+        : "PAYMENT_PROVIDER=mercadopago exige MERCADOPAGO_ACCESS_TOKEN (o Access Token de produção).",
+    );
+  }
+  if (paymentProvider === "mercadopago" && !/^(APP_USR|TEST)-[\w-]{20,}$/.test(mercadoPagoAccessToken ?? "")) {
+    throw new Error(
+      "O Access Token do Mercado Pago deve começar com APP_USR- (confira se não é a Public Key nem o Client Secret).",
+    );
+  }
+  if (isProd && paymentProvider === "mock") {
+    throw new Error("Em produção o pagamento não pode ser o simulado. Use PAYMENT_PROVIDER=mercadopago ou none.");
+  }
+
   const geminiTimeoutMs = int(env.GEMINI_TIMEOUT_MS, 45_000);
   if (geminiTimeoutMs < 1_000 || geminiTimeoutMs > 50_000) {
     throw new Error("GEMINI_TIMEOUT_MS deve ficar entre 1000 e 50000 para caber na função da Netlify.");
@@ -132,6 +178,7 @@ export function loadConfig(env: Env = process.env): ServerConfig {
     authGoogle: env.AUTH_GOOGLE === "1",
     previewsPerAccount: int(env.PREVIEWS_PER_ACCOUNT, previewsPerAccount),
     userSessionTtlDays: int(env.USER_SESSION_TTL_DAYS, 30),
+    portraitsEnabled: env.QUADROS_ENABLED ? env.QUADROS_ENABLED === "1" : portraitsOnSale,
 
     adminEmails: (env.ADMIN_EMAILS ?? "")
       .split(/[,;\s]+/)
@@ -157,6 +204,12 @@ export function loadConfig(env: Env = process.env): ServerConfig {
       .map((f) => f.trim())
       .filter((f) => f && f.toLowerCase() !== "none"),
     mockDelayMs: int(env.MOCK_DELAY_MS, 2500),
+
+    paymentProvider,
+    mercadoPagoAccessToken: paymentProvider === "mercadopago" ? mercadoPagoAccessToken : undefined,
+    mercadoPagoTest,
+    mercadoPagoWebhookSecret: env.MERCADOPAGO_WEBHOOK_SECRET || undefined,
+    paymentMaxInstallments: Math.min(12, Math.max(1, int(env.MERCADOPAGO_MAX_INSTALLMENTS, catalog.installments ?? 1))),
 
     previewsPerDayPerIp: int(env.PREVIEWS_PER_DAY_PER_IP, 8),
     dailyBudgetCents: int(env.PREVIEW_DAILY_BUDGET_CENTS, 0),

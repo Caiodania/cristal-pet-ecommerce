@@ -12,7 +12,7 @@ import { TodoTag } from "@/components/ui/Placeholder";
 import { Alert } from "@/components/ui/Status";
 import { ArrowRightIcon, CheckIcon, RefreshIcon } from "@/components/ui/icons";
 import { catalog, previewsPerAccount } from "@/content/estatua";
-import { portraitCatalog, portraitPhotoTips } from "@/content/quadros";
+import { portraitCatalog, portraitPhotoTips, portraitsOnSale } from "@/content/quadros";
 import { optionImage } from "@/content/opcoes";
 import { promo } from "@/content/promocao";
 import { site } from "@/content/site";
@@ -27,7 +27,7 @@ import type { ItemConfig, PreviewDto } from "@/lib/loja/tipos";
 import { useConfig } from "@/lib/loja/useConfig";
 import { GeneratingCard } from "./GeneratingCard";
 import { OptionGroup } from "./OptionGroup";
-import { OptionVisual, SizeVisual } from "./OptionVisuals";
+import { ColorVisual, OptionVisual, SizeVisual } from "./OptionVisuals";
 import { PhotoDropzone, type ChosenPhoto } from "./PhotoDropzone";
 import { Stepper, type StepInfo } from "./Stepper";
 import { SummaryCard } from "./SummaryCard";
@@ -440,7 +440,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                 id: pose.id,
                 label: pose.label,
                 detail: pose.description,
-                visual: <OptionVisual kind="tipo" id={pose.id} pose={pose.id} tint="#e4d9c6" />,
+                visual: <OptionVisual id={pose.id} pose={pose.id} tint="#e4d9c6" />,
               }))}
             />
           )}
@@ -453,14 +453,14 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
               onChange={setColorId}
               layout="rows"
               hint="A escultura é impressa em uma cor só."
-              note="Imagens ilustrativas: o tom final pode variar um pouco com o material e a luz."
+              note="Simulação com a cor de cada filamento que usamos. Na peça impressa, o tom pode variar um pouco com a luz."
               options={catalog.colors.map((color) => ({
                 id: color.id,
                 label: color.label,
                 swatch: color.swatch,
                 badge: color.badge,
                 detail: color.description,
-                visual: <OptionVisual kind="cor" id={color.id} pose={poseId ?? "sentado"} tint={color.swatch} sizes="112px" />,
+                visual: <ColorVisual color={color} pose={poseId ?? "sentado"} />,
               }))}
             />
           )}
@@ -523,7 +523,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                 <LoginPrompt
                   compact
                   title="Crie a sua conta grátis para ver a prévia"
-                  text={`Cada conta gera até ${config?.previewsPerAccount ?? previewsPerAccount} prévias grátis, compartilhadas entre quadros e esculturas. Escolha a foto agora e entre na hora de gerar.`}
+                  text={`Cada conta gera até ${config?.previewsPerAccount ?? previewsPerAccount} prévias grátis${portraitsOnSale ? ", compartilhadas entre quadros e esculturas" : ""}. Escolha a foto agora e entre na hora de gerar.`}
                 />
               )}
               {user && quota && <QuotaMeter quota={quota} className="rounded-soft bg-gold-mist p-4" />}
@@ -650,7 +650,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                     <Button variant="secondary" size="lg" onClick={startOver}>
                       {isPortrait ? "Criar outro quadro" : "Criar outra escultura"}
                     </Button>
-                    <Button href={isPortrait ? "/personalizar" : "/quadros/personalizar"} variant="ghost">{isPortrait ? "Criar também uma escultura" : "Criar também um quadro"}</Button>
+                    {(isPortrait || portraitsOnSale) && <Button href={isPortrait ? "/personalizar" : "/quadros/personalizar"} variant="ghost">{isPortrait ? "Criar também uma escultura" : "Criar também um quadro"}</Button>}
                   </div>
                 </div>
               )}

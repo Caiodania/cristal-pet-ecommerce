@@ -13,6 +13,7 @@ import {
   normalizeVoucherCode,
   type AdminVoucherDto,
   type VoucherCheckDto,
+  type VoucherFilter,
   type VoucherStatus,
 } from "../../lib/loja/tipos";
 import type { Ctx } from "../context";
@@ -57,18 +58,44 @@ export type VoucherInput = {
   expiresOn?: string;
 };
 
+/** Lote: vários códigos gerados, cada um para UMA pessoa (o presente que o dono entrega). */
+export type VoucherBatchInput = {
+  count: number;
+  /** Motivo ou nome do lote (ex.: Natal 2026). Vazio = "Lote de 22/11/2026". */
+  label?: string;
+  expiresOn?: string;
+};
+
 export type VoucherPatchInput = {
   active?: boolean;
   label?: string | null;
   maxUses?: number;
   expiresOn?: string | null;
+  /** true = entregue (para quem, opcional); false = desfaz (volta para "Para entregar"). */
+  delivered?: boolean;
+  deliveredTo?: string | null;
 };
+
+/** O máximo de códigos num lote (e numa lista para imprimir ou baixar). */
+export const MAX_BATCH = 100;
+export const MAX_EXPORT = 1000;
 
 /** "2026-12-31" → o último instante desse dia em Brasília (UTC−3, sem horário de verão desde 2019). */
 const endOfDay = (date: string) => new Date(`${date}T23:59:59.999-03:00`).toISOString();
 
-async function voucherDto(ctx: Ctx, voucher: VoucherRecord): Promise<AdminVoucherDto> {
-  const redemptions = await ctx.store.listVoucherRedemptions(voucher.id);
+const dateBr = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
+
+function expiryOf(ctx: Ctx, expiresOn?: string): string | undefined {
+  const expiresAt = expiresOn ? endOfDay(expiresOn) : undefined;
+  if (expiresAt && Date.parse(expiresAt) < ctx.now().getTime()) {
+    throw new HttpError(400, "invalid_input", "Essa data de validade já passou.");
+  }
+  return expiresAt;
+}
+
+/** O voucher para o painel. Com `withRedemptions` false, não busca os pedidos (lista para imprimir/baixar). */
+async function voucherDto(ctx: Ctx, voucher: VoucherRecord, withRedemptions = true): Promise<AdminVoucherDto> {
+  const redemptions = withRedemptions ? await ctx.store.listVoucherRedemptions(voucher.id) : [];
   const emails = new Map<string, string | undefined>();
   for (const r of redemptions) {
     if (r.userId && !emails.has(r.userId)) emails.set(r.userId, (await ctx.store.getProfile(r.userId))?.email);
@@ -83,6 +110,8 @@ async function voucherDto(ctx: Ctx, voucher: VoucherRecord): Promise<AdminVouche
     active: voucher.active,
     status: voucherStatusOf(voucher, ctx.now()),
     createdAt: voucher.createdAt,
+    deliveredTo: voucher.deliveredTo,
+    deliveredAt: voucher.deliveredAt,
     redemptions: redemptions.map((r) => ({
       orderId: r.orderId,
       orderCode: r.orderCode,
@@ -92,34 +121,74 @@ async function voucherDto(ctx: Ctx, voucher: VoucherRecord): Promise<AdminVouche
   };
 }
 
+const isCodeTaken = (error: unknown) => error instanceof HttpError && error.code === "voucher_exists";
+
 export async function createVoucher(ctx: Ctx, input: VoucherInput): Promise<AdminVoucherDto> {
-  const expiresAt = input.expiresOn ? endOfDay(input.expiresOn) : undefined;
-  if (expiresAt && Date.parse(expiresAt) < ctx.now().getTime()) {
-    throw new HttpError(400, "invalid_input", "Essa data de validade já passou.");
-  }
-  const base = { label: input.label, maxUses: input.maxUses, expiresAt };
+  const base = { label: input.label, maxUses: input.maxUses, expiresAt: expiryOf(ctx, input.expiresOn) };
   if (input.code) return voucherDto(ctx, await ctx.store.createVoucher({ ...base, code: input.code }));
   // código gerado: tenta outro na (raríssima) repetição
   for (let attempt = 0; ; attempt++) {
     try {
       return await voucherDto(ctx, await ctx.store.createVoucher({ ...base, code: newVoucherCode() }));
     } catch (error) {
-      if (!(error instanceof HttpError && error.code === "voucher_exists") || attempt === 4) throw error;
+      if (!isCodeTaken(error) || attempt === 4) throw error;
+    }
+  }
+}
+
+/**
+ * Gera um lote de códigos de uso único (cada um é o presente de uma pessoa), todos
+ * com o mesmo motivo e a mesma validade. Grava tudo de uma vez: ou o lote inteiro
+ * existe, ou nenhum código (num código repetido, sorteia o lote de novo).
+ */
+export async function createVoucherBatch(ctx: Ctx, input: VoucherBatchInput): Promise<{ vouchers: AdminVoucherDto[] }> {
+  const expiresAt = expiryOf(ctx, input.expiresOn);
+  const label = input.label || `Lote de ${dateBr.format(ctx.now())}`;
+  for (let attempt = 0; ; attempt++) {
+    const codes = new Set<string>();
+    while (codes.size < input.count) codes.add(newVoucherCode());
+    try {
+      const created = await ctx.store.createVouchers([...codes].map((code) => ({ code, label, maxUses: 1, expiresAt })));
+      const sorted = created.sort((a, b) => a.code.localeCompare(b.code));
+      return { vouchers: await Promise.all(sorted.map((v) => voucherDto(ctx, v, false))) };
+    } catch (error) {
+      if (!isCodeTaken(error) || attempt === 4) throw error;
     }
   }
 }
 
 export async function listVouchers(
   ctx: Ctx,
-  filter: { q?: string; page: number },
-): Promise<{ vouchers: AdminVoucherDto[]; total: number; pageSize: number }> {
+  filter: { q?: string; status?: VoucherFilter; page: number },
+): Promise<{ vouchers: AdminVoucherDto[]; total: number; pageSize: number; counts: Record<VoucherFilter, number> }> {
   const pageSize = 20;
+  const now = ctx.now().toISOString();
+  const [{ rows, total }, counts] = await Promise.all([
+    ctx.store.listVouchers({
+      q: filter.q,
+      status: filter.status ?? "all",
+      now,
+      limit: pageSize,
+      offset: (filter.page - 1) * pageSize,
+    }),
+    ctx.store.countVouchers({ q: filter.q, now }),
+  ]);
+  return { vouchers: await Promise.all(rows.map((v) => voucherDto(ctx, v))), total, pageSize, counts };
+}
+
+/** A lista inteira (sem os pedidos), para copiar, imprimir os cartões ou baixar a planilha. */
+export async function exportVouchers(
+  ctx: Ctx,
+  filter: { q?: string; status?: VoucherFilter },
+): Promise<{ vouchers: AdminVoucherDto[]; total: number }> {
   const { rows, total } = await ctx.store.listVouchers({
     q: filter.q,
-    limit: pageSize,
-    offset: (filter.page - 1) * pageSize,
+    status: filter.status ?? "all",
+    now: ctx.now().toISOString(),
+    limit: MAX_EXPORT,
+    offset: 0,
   });
-  return { vouchers: await Promise.all(rows.map((v) => voucherDto(ctx, v))), total, pageSize };
+  return { vouchers: await Promise.all(rows.map((v) => voucherDto(ctx, v, false))), total };
 }
 
 export async function updateVoucher(ctx: Ctx, id: string, input: VoucherPatchInput): Promise<AdminVoucherDto> {
@@ -128,11 +197,19 @@ export async function updateVoucher(ctx: Ctx, id: string, input: VoucherPatchInp
   if (input.maxUses !== undefined && input.maxUses < voucher.uses) {
     throw new HttpError(400, "invalid_input", `Este voucher já foi usado ${voucher.uses} vez(es): o limite não pode ficar abaixo disso.`);
   }
+  // entregue: guarda a data da 1ª marcação (mudar só o nome não muda a data); desfazer limpa os dois
+  const delivery =
+    input.delivered === true
+      ? { deliveredAt: voucher.deliveredAt ?? ctx.now().toISOString(), deliveredTo: input.deliveredTo === undefined ? undefined : input.deliveredTo }
+      : input.delivered === false
+        ? { deliveredAt: null, deliveredTo: null }
+        : { deliveredTo: input.deliveredTo };
   const updated = await ctx.store.updateVoucher(id, {
     active: input.active,
     label: input.label,
     maxUses: input.maxUses,
     expiresAt: input.expiresOn === undefined ? undefined : input.expiresOn === null ? null : endOfDay(input.expiresOn),
+    ...delivery,
   });
   return voucherDto(ctx, updated);
 }

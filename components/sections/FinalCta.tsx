@@ -32,7 +32,7 @@ export function FinalCta() {
             Vamos eternizar o seu melhor amigo?
           </h2>
           <p className="mt-5 max-w-xl text-lead lg:max-w-lg">
-            Envie a foto e veja a prévia. O pedido é combinado direto com a gente pelo WhatsApp.
+            Envie a foto e veja a prévia. Gostou? Peça e pague pelo site, com Pix ou cartão.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4 lg:justify-start">
             <CreateButton className="btn-sheen-loop" />

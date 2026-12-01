@@ -20,6 +20,9 @@
 # production
 /build
 
+# vídeos de apoio (não fazem parte do site)
+/videos/
+
 # misc
 .DS_Store
 *.pem

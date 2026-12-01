@@ -3,12 +3,13 @@ import Link from "next/link";
 import { FaFacebookF, FaInstagram, FaWhatsapp } from "react-icons/fa6";
 import { Bubbles } from "@/components/ui/decor";
 import { images } from "@/content/images";
+import { portraitsOnSale } from "@/content/quadros";
 import { legalLinks, nav, site } from "@/content/site";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 const shop = [
   { label: "Criar minha escultura", href: "/personalizar" },
-  { label: "Criar meu quadro", href: "/quadros/personalizar" },
+  ...(portraitsOnSale ? [{ label: "Criar meu quadro", href: "/quadros/personalizar" }] : []),
   { label: "Carrinho", href: "/carrinho" },
   { label: "Meus pedidos", href: "/meus-pedidos" },
   ...nav.filter((item) => item.href !== "/personalizar"),
@@ -44,7 +45,7 @@ export function SiteFooter() {
             </Link>
             <p className="mt-4 max-w-xs font-semibold">{site.tagline}.</p>
             <p className="mt-2 max-w-xs text-sm">
-              Envie a foto, veja a prévia e peça. Pagamento e entrega combinados pelo WhatsApp.
+              Envie a foto, veja a prévia e peça. Pagamento pelo site (Pix ou cartão) e entrega combinada no WhatsApp.
             </p>
           </div>
 

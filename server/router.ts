@@ -13,7 +13,7 @@ import { catalog } from "../content/estatua";
 import { assertSameOrigin, requireAdmin, routeNotFound } from "./auth";
 import { getContext, type Ctx } from "./context";
 import { clientIp, errorResponse, HttpError, json, readJson, baseHeaders } from "./http";
-import { allow } from "./ratelimit";
+import { allow, refund } from "./ratelimit";
 import { lookupCep } from "./services/cep";
 import { getModel, startModel } from "./services/model";
 import {
@@ -50,7 +50,23 @@ import {
   startPreview,
   uploadPhoto,
 } from "./services/previews";
-import { checkVoucher, createVoucher, listVouchers, updateVoucher } from "./services/vouchers";
+import {
+  MAX_BATCH,
+  checkVoucher,
+  createVoucher,
+  createVoucherBatch,
+  exportVouchers,
+  listVouchers,
+  updateVoucher,
+} from "./services/vouchers";
+import {
+  handleNotification,
+  mockCheckoutAction,
+  mockCheckoutPage,
+  startCheckout,
+  syncForAdmin,
+  syncForCustomer,
+} from "./services/payments";
 import {
   cleanText,
   parseAccountName,
@@ -58,7 +74,9 @@ import {
   parseEmail,
   parseItemConfig,
   parsePassword,
+  parseVoucherBatch,
   parseVoucherCode,
+  parseVoucherFilter,
   parseVoucherInput,
   parseVoucherPatch,
   requireRecord,
@@ -120,6 +138,7 @@ const routes: Route[] = [
             ? `${ctx.config.supabaseUrl.replace(/\/$/, "")}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(`${ctx.config.siteUrl}/confirmar`)}`
             : undefined,
         catalogVersion: catalog.version,
+        payments: ctx.payments ? { provider: ctx.payments.name, mode: ctx.payments.mode } : undefined,
       };
       return json(body);
     },
@@ -315,13 +334,17 @@ const routes: Route[] = [
     pattern: /^\/api\/vouchers\/check$/,
     handler: async ({ ctx, req, ip }) => {
       const user = await requireUser(ctx, req);
-      // poucas tentativas: ninguém descobre códigos tentando no carrinho
-      limit(`voucher:${ip}`, 20, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
-      limit(`voucher:${user.id}`, 10, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
+      // poucas tentativas: ninguém descobre códigos tentando no carrinho. Só as que falham
+      // contam: o carrinho confere sozinho o voucher do link a cada visita do cliente.
+      const keys = [`voucher:${ip}`, `voucher:${user.id}`];
+      limit(keys[0], 20, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
+      limit(keys[1], 10, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
       const body = requireRecord(await readJson(req));
       const code = parseVoucherCode(body.code);
       if (!code) throw new HttpError(400, "invalid_input", "Digite o código do voucher.");
-      return json(await checkVoucher(ctx, user, code));
+      const checked = await checkVoucher(ctx, user, code);
+      keys.forEach(refund);
+      return json(checked);
     },
   },
   {
@@ -342,6 +365,45 @@ const routes: Route[] = [
       const token = url.searchParams.get("t") ?? "";
       return json(await getOrderForCustomer(ctx, params.code, token));
     },
+  },
+  // ───────── Pagamento (Mercado Pago) ─────────
+  {
+    // o link de pagamento do pedido (o mesmo token do link de acompanhamento)
+    method: "POST",
+    pattern: /^\/api\/orders\/(?<code>CP-[A-Za-z0-9]{6})\/pay$/i,
+    handler: async ({ ctx, url, params, ip }) => {
+      limit(`pay:${ip}`, 20, HOUR, "Muitas tentativas de pagamento. Aguarde um pouco e tente de novo.");
+      return json(await startCheckout(ctx, params.code, url.searchParams.get("t") ?? ""));
+    },
+  },
+  {
+    // a página do pedido confere o pagamento quando o cliente volta do Mercado Pago
+    method: "POST",
+    pattern: /^\/api\/orders\/(?<code>CP-[A-Za-z0-9]{6})\/payment\/sync$/i,
+    handler: async ({ ctx, url, params, ip }) => {
+      limit(`paysync:${ip}`, 60, 10 * 60 * 1000);
+      return json(await syncForCustomer(ctx, params.code, url.searchParams.get("t") ?? ""));
+    },
+  },
+  {
+    // aviso do Mercado Pago (notification_url): só diz "olhe o pagamento ID"
+    method: "POST",
+    pattern: /^\/api\/payments\/mercadopago\/webhook$/,
+    handler: async ({ ctx, req, url, ip }) => {
+      limit(`mpnotify:${ip}`, 600, HOUR);
+      return json(await handleNotification(ctx, req, url));
+    },
+  },
+  {
+    // checkout simulado (PAYMENT_PROVIDER=mock; 404 nos outros casos)
+    method: "GET",
+    pattern: /^\/api\/payments\/mock\/checkout$/,
+    handler: async ({ ctx, url }) => mockCheckoutPage(ctx, url),
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/payments\/mock\/checkout$/,
+    handler: async ({ ctx, req }) => mockCheckoutAction(ctx, req),
   },
   {
     // Só a versão em memória (desenvolvimento): com Supabase os links já são do Storage.
@@ -388,14 +450,39 @@ const routes: Route[] = [
     pattern: /^\/api\/admin\/vouchers$/,
     handler: async ({ ctx, url }) => {
       const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
-      return json(await listVouchers(ctx, { q: cleanText(url.searchParams.get("q"), 60), page }));
+      return json(
+        await listVouchers(ctx, {
+          q: cleanText(url.searchParams.get("q"), 60),
+          status: parseVoucherFilter(url.searchParams.get("status")),
+          page,
+        }),
+      );
     },
+  },
+  {
+    // a lista inteira (sem paginação nem pedidos): copiar, imprimir os cartões, baixar a planilha
+    method: "GET",
+    pattern: /^\/api\/admin\/vouchers\/export$/,
+    handler: async ({ ctx, url }) =>
+      json(
+        await exportVouchers(ctx, {
+          q: cleanText(url.searchParams.get("q"), 60),
+          status: parseVoucherFilter(url.searchParams.get("status")),
+        }),
+      ),
   },
   {
     method: "POST",
     pattern: /^\/api\/admin\/vouchers$/,
     handler: async ({ ctx, req }) =>
       json(await createVoucher(ctx, parseVoucherInput(await readJson(req))), { status: 201 }),
+  },
+  {
+    // lote de códigos de uso único (o presente que o dono entrega a cada cliente)
+    method: "POST",
+    pattern: /^\/api\/admin\/vouchers\/batch$/,
+    handler: async ({ ctx, req }) =>
+      json(await createVoucherBatch(ctx, parseVoucherBatch(await readJson(req), MAX_BATCH)), { status: 201 }),
   },
   {
     method: "PATCH",
@@ -441,6 +528,12 @@ const routes: Route[] = [
         }),
       );
     },
+  },
+  {
+    // o dono confere o pagamento no Mercado Pago (aviso perdido, Pix pago depois…)
+    method: "POST",
+    pattern: /^\/api\/admin\/orders\/(?<id>[\w-]+)\/payment\/sync$/,
+    handler: async ({ ctx, params }) => json(await syncForAdmin(ctx, params.id)),
   },
   {
     method: "POST",

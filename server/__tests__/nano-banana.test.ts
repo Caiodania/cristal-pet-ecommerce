@@ -173,7 +173,7 @@ describe("quadros: prompt próprio e demonstração identificada", () => {
 
 describe("regeneração recuperável na API", () => {
   it("deferStart entrega o id antes de gerar; o start seguinte persiste resposta síncrona", async () => {
-    const { ctx } = makeCtx();
+    const { ctx } = makeCtx({ QUADROS_ENABLED: "1" }); // a prévia nova é de quadro (fase 2)
     const source = await readyPreview(ctx);
     let calls = 0;
     const provider = createNanoBananaProvider(config(), async () => {

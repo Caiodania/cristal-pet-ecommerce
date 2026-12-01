@@ -18,7 +18,7 @@ export default function CarrinhoPage() {
             Seu <Accent>carrinho</Accent>
           </>
         }
-        description="Confira os itens e envie o pedido. O pagamento é combinado no WhatsApp."
+        description="Confira os itens, envie o pedido e pague com Pix ou cartão pelo Mercado Pago."
       />
       <Section tone="snow" className="pt-6!">
         <CartView />

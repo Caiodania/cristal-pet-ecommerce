@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   },
   // Provisório: o texto final de SEO entra na etapa de SEO.
   description:
-    "Transforme a foto do seu pet em um quadro personalizado ou uma escultura 3D. Veja a prévia e combine pedido e pagamento pelo WhatsApp.",
+    "Transforme a foto do seu pet em uma escultura 3D com o nome dele na base. Veja a prévia, peça e pague pelo site com Pix ou cartão.",
   openGraph: {
     type: "website",
     locale: "pt_BR",

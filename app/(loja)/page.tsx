@@ -7,6 +7,7 @@ import { Products } from "@/components/sections/Products";
 import { Showcase } from "@/components/sections/Showcase";
 import { StoreHero } from "@/components/sections/StoreHero";
 import { PortraitCollection } from "@/components/sections/PortraitCollection";
+import { portraitsOnSale } from "@/content/quadros";
 
 // Vitrine da loja: hero com um CTA, exemplos, como funciona, produtos com preço,
 // benefícios e perguntas. Tons de fundo alternados entre as seções.
@@ -23,7 +24,7 @@ export default function Home() {
             "Nome em relevo na base",
             "Prévia antes de pedir",
             "Impressa em 3D",
-            "Pedido pelo WhatsApp",
+            "Pague com Pix ou cartão",
           ]}
         />
       </div>
@@ -31,7 +32,8 @@ export default function Home() {
       <HowItWorks />
       <Products />
       <Benefits />
-      <PortraitCollection />
+      {/* os quadros voltam à vitrine quando estiverem à venda (content/quadros.ts) */}
+      {portraitsOnSale && <PortraitCollection />}
       <FaqSection tone="snow" wave="navy" />
       <FinalCta />
     </main>

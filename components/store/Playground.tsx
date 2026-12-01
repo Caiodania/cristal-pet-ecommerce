@@ -11,6 +11,7 @@ import { catalog } from "@/content/estatua";
 import { optionImage } from "@/content/opcoes";
 import { promo } from "@/content/promocao";
 import { cn } from "@/lib/cn";
+import { isDarkColor } from "@/lib/loja/cores";
 import { estimate, formatCents, formatInstallments } from "@/lib/loja/estimativa";
 import { SculpturePreview } from "./SculpturePreview";
 
@@ -44,6 +45,7 @@ export function Playground() {
               photo={photo}
               poseId={poseId}
               tint={color.swatch}
+              finish={color.finish}
               label={`Modelo de escultura: ${pose.label.toLowerCase()}, na cor ${color.label.toLowerCase()}`}
             />
           ) : (
@@ -199,7 +201,7 @@ export function Playground() {
                     className={cn(
                       "ok text-xl transition-opacity",
                       // o "ok" precisa aparecer em qualquer cor: claro no escuro e escuro no claro
-                      c.id === "preto" || c.id === "marrom" || c.id === "cinza" ? "text-white" : "text-ink",
+                      isDarkColor(c.swatch) ? "text-white" : "text-ink",
                     )}
                   />
                 </span>

@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { FaRegImage, FaWhatsapp } from "react-icons/fa6";
+import { portraitsOnSale } from "@/content/quadros";
 import { site } from "@/content/site";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { BagIcon, CubeIcon, ReceiptIcon } from "@/components/ui/icons";
@@ -13,10 +14,10 @@ type Tab = {
   badge?: ReactNode;
 };
 
-// As duas coleções ficam acessíveis sem abrir o menu; o logo leva ao início.
+// As coleções à venda ficam acessíveis sem abrir o menu; o logo leva ao início.
 const tabs: Tab[] = [
   { label: "Esculturas", href: "/personalizar", Icon: CubeIcon },
-  { label: "Quadros", href: "/quadros", Icon: FaRegImage },
+  ...(portraitsOnSale ? [{ label: "Quadros", href: "/quadros", Icon: FaRegImage }] : []),
   { label: "Pedidos", href: "/meus-pedidos", Icon: ReceiptIcon },
 ];
 

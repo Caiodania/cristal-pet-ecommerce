@@ -9,6 +9,7 @@ import { CheckboxField, TextField } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Status";
 import { Turnstile } from "@/components/store/Turnstile";
 import { previewsPerAccount } from "@/content/estatua";
+import { portraitsOnSale } from "@/content/quadros";
 import { ApiError, api } from "@/lib/loja/api";
 import { account } from "@/lib/loja/conta";
 import { rememberNext } from "@/lib/loja/dialogo-conta";
@@ -326,7 +327,7 @@ export function SignupForm({
   return (
     <form ref={firstError} onSubmit={submit} noValidate className="grid gap-4">
       <p className="rounded-soft bg-gold-mist p-3 text-sm font-semibold">
-        Grátis: cada conta gera até {config?.previewsPerAccount ?? previewsPerAccount} prévias, compartilhadas entre esculturas e quadros.
+        Grátis: cada conta gera até {config?.previewsPerAccount ?? previewsPerAccount} prévias{portraitsOnSale ? ", compartilhadas entre esculturas e quadros" : " das esculturas"}.
       </p>
       <GoogleButton next={next} />
       <TextField label="Seu nome" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={60} required />

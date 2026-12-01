@@ -821,3 +821,50 @@
     display: none;
   }
 }
+
+/*
+  CARTÕES DE VOUCHER PARA IMPRIMIR (painel > Vouchers > Imprimir cartões)
+  A folha vai direto no <body> e só existe enquanto imprime. Com a classe
+  .imprimindo-vouchers no <body>, o resto da página some do papel: 8 cartões
+  por folha A4 (2 × 4), com borda para recortar.
+*/
+.folha-vouchers {
+  display: none;
+}
+
+@media print {
+  body.imprimindo-vouchers {
+    background: #fff;
+  }
+
+  body.imprimindo-vouchers > :not(.folha-vouchers) {
+    display: none !important;
+  }
+
+  body.imprimindo-vouchers .folha-vouchers {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: 66mm;
+    gap: 4mm;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+.cartao-voucher {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5mm;
+  overflow: hidden;
+  padding: 4.5mm 6mm;
+  border: 0.5mm dashed var(--color-gold-deep);
+  border-radius: 4mm;
+  color: var(--color-ink);
+  break-inside: avoid;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}

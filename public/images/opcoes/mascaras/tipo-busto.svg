@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 800" width="640" height="800">
-  <path fill="#fff" d="
+  <!-- O traço alarga a máscara 1,2 px: cobre a borda da cor original da foto. -->
+  <path fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" d="
     M 240 153
     C 248 152 255 157 262 162
     C 273 159 282 158 292 158

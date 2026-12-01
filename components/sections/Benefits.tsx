@@ -16,7 +16,7 @@ const benefits = [
   {
     Icon: FaWhatsapp,
     title: "Atendimento direto no WhatsApp",
-    text: "Você fala com a gente do início ao fim: pedido, pagamento e entrega combinados em uma conversa.",
+    text: "Você fala com a gente do início ao fim: tira dúvidas, acompanha o pedido e combina a entrega numa conversa.",
   },
 ];
 const iconColors = ["bg-pink-mist text-pink-deep", "bg-gold-mist text-gold-deep", "bg-pearl text-navy"];

@@ -16,7 +16,7 @@ export default function TermosDeUsoPage() {
         "Uso do site e das fotos enviadas",
         "A conta gratuita e o limite de prévias por conta",
         "A prévia em 3D como representação da escultura",
-        "Como funciona o pedido pelo WhatsApp",
+        "Como funcionam o pedido, o pagamento e a entrega",
         "Direitos sobre as imagens e as esculturas",
         "Responsabilidades da AUmor de Patas e do cliente",
       ]}

@@ -89,7 +89,8 @@ export function OptionGroup({
                 </span>
               )}
               <span className={cn("relative flex flex-1 flex-col gap-1", rows ? "justify-center p-4 pr-12" : "justify-center p-4 pr-12 sm:justify-start sm:pr-4")}>
-                <span className="flex items-center gap-2 pr-8 font-display text-lg font-extrabold">
+                {/* o bloco de texto já fica longe do "ok" (pr-12); sem imagem, o título é que encosta nele */}
+                <span className={cn("flex items-center gap-2 font-display text-lg font-extrabold", !option.visual && "pr-8")}>
                   {option.swatch && (
                     <span
                       aria-hidden="true"

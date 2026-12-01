@@ -2,13 +2,15 @@
 // cabeçalho, rodapé, WhatsApp e FAQ. Pendências do cliente ficam marcadas com
 // TODO-CLIENTE.
 
+import { portraitsOnSale } from "./quadros";
+
 export const site = {
   // Nome e logo: AUmor de Patas (o cliente mandou o logo; fica em assets/marca/).
   name: "AUmor de Patas",
   shortName: "AUmor de Patas",
-  /** Descrição das coleções da loja. */
-  descriptor: "Esculturas e quadros",
-  tagline: "Seu pet em esculturas e quadros",
+  /** Descrição das coleções da loja (os quadros entram quando estiverem à venda). */
+  descriptor: portraitsOnSale ? "Esculturas e quadros" : "Esculturas 3D",
+  tagline: portraitsOnSale ? "Seu pet em esculturas e quadros" : "Seu pet em escultura 3D",
   locale: "pt-BR",
 
   whatsapp: {
@@ -18,7 +20,9 @@ export const site = {
     messages: {
       escultura: "Olá! Quero fazer uma escultura 3D do meu pet.",
       quadro: "Olá! Quero fazer um quadro personalizado do meu pet.",
-      duvida: "Olá! Tenho uma dúvida sobre os quadros e as esculturas do meu pet.",
+      duvida: portraitsOnSale
+        ? "Olá! Tenho uma dúvida sobre os quadros e as esculturas do meu pet."
+        : "Olá! Tenho uma dúvida sobre a escultura 3D do meu pet.",
     },
   },
   // TODO-CLIENTE: telefone, e-mail, endereço, horário e redes abaixo ainda são os
@@ -51,12 +55,12 @@ export const site = {
 } as const;
 
 /** Menu principal do cabeçalho (desktop) e do menu do celular. */
-export const nav = [
+export const nav: readonly { label: string; href: string }[] = [
   { label: "Esculturas", href: "/personalizar" },
-  { label: "Quadros", href: "/quadros" },
+  ...(portraitsOnSale ? [{ label: "Quadros", href: "/quadros" }] : []),
   { label: "Como funciona", href: "/#como-funciona" },
   { label: "Contato", href: "/contato" },
-] as const;
+];
 
 export const legalLinks = [
   { label: "Política de privacidade", href: "/politica-de-privacidade" },

@@ -31,9 +31,20 @@ describe("prompt da prévia: o que o cliente escolheu vira instrução", () => {
     }
   });
 
+  it("cada filamento chega com o hex medido e o acabamento do catálogo", () => {
+    for (const color of catalog.colors) {
+      const prompt = buildStatuePrompt(input({ colorId: color.id, colorLabel: color.label }));
+      assert.ok(prompt.includes(`(hex ${color.swatch.toUpperCase()})`), color.id);
+      assert.match(prompt, color.finish === "fosco" ? /fully matte finish/ : /satin finish/, color.id);
+    }
+    // só o preto ganha a instrução de luz; a cor clara não precisa
+    assert.ok(!/soft highlights along/.test(buildStatuePrompt(input({ colorId: "branco" }))));
+  });
+
   it("a cor, a pose e o nome entram no texto", () => {
     const prompt = buildStatuePrompt(input({ poseId: "busto", colorId: "preto", petName: "Thor" }));
-    assert.match(prompt, /deep matte black/);
+    assert.match(prompt, /true jet black \(hex #232325\), with a satin finish/);
+    assert.match(prompt, /soft highlights along the sculpted fur/); // o preto não pode esconder o relevo
     assert.match(prompt, /Bust: only the head/);
     assert.match(prompt, /the word "THOR"/);
     assert.match(prompt, /octagonal plinth/);
@@ -48,7 +59,7 @@ describe("prompt da prévia: o que o cliente escolheu vira instrução", () => {
   it("opção nova, ainda sem frase no prompt, cai no nome do catálogo em vez de quebrar", () => {
     const prompt = buildStatuePrompt(input({ poseId: "deitado", poseLabel: "Deitado", colorId: "azul", colorLabel: "Azul" }));
     assert.match(prompt, /Pose: deitado\./);
-    assert.match(prompt, /uniform azul matte resin/);
+    assert.match(prompt, /exactly this material: azul, with a fully matte finish/);
   });
 
   it("com imagem de referência, o prompt a cita como estilo (e só estilo)", () => {
@@ -127,7 +138,7 @@ describe("a prévia chega ao provedor de IA com prompt e referência", () => {
 
   it("monta o prompt com as escolhas e envia a escultura da Mel como estilo", async () => {
     const sent = await capture({}, { ...OPTIONS, poseId: "busto", colorId: "marrom", petName: "Thor" });
-    assert.match(sent.prompt, /earthy cocoa brown/);
+    assert.match(sent.prompt, /golden caramel, a warm honey-ochre tan \(hex #BD9A5C\)/);
     assert.match(sent.prompt, /Bust/);
     assert.match(sent.prompt, /"THOR"/);
     assert.match(sent.prompt, /STYLE REFERENCE/);

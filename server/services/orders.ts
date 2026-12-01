@@ -27,9 +27,10 @@ import { newOrderCode, randomToken, safeEqual } from "../crypto";
 import { HttpError } from "../http";
 import type { Customer } from "../validate";
 import { voucherError, type OrderItemRecord, type OrderRecord, type PreviewRecord, type ProfileRecord } from "../store/types";
-import { URL_TTL_SECONDS } from "./previews";
+import { URL_TTL_SECONDS, assertOnSale } from "./previews";
 import { downloadNameOf, modelDtoOf, startModel } from "./model";
 import { findUsableVoucher } from "./vouchers";
+import { canPay, paymentDtoOf } from "./payment-dto";
 
 const MAX_ITEMS = 10;
 
@@ -73,6 +74,8 @@ export async function customerOrderDto(ctx: Ctx, order: OrderRecord): Promise<Or
     timeline: order.events
       .filter((e) => !e.note?.startsWith("[interno]"))
       .map((e) => ({ status: e.status, at: e.at, note: e.note })),
+    payment: paymentDtoOf(order),
+    canPay: canPay(ctx, order),
   };
 }
 
@@ -125,6 +128,9 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
     voucherCode: order.voucherCode,
     items,
     timeline: order.events.map((e) => ({ status: e.status, at: e.at, note: e.note })),
+    payment: paymentDtoOf(order),
+    paymentId: order.paymentId,
+    canPay: canPay(ctx, order),
   };
 }
 
@@ -157,6 +163,7 @@ export async function createOrder(
     if (await ctx.store.findOrderIdByPreview(preview.id)) {
       throw new HttpError(409, "preview_used", "Um dos itens já está em outro pedido.");
     }
+    assertOnSale(ctx, preview.options);
     previews.push(preview);
   }
 
@@ -214,13 +221,18 @@ export async function createOrder(
   return { order: await customerOrderDto(ctx, order), token };
 }
 
-export async function getOrderForCustomer(ctx: Ctx, code: string, token: string): Promise<OrderDto> {
+/** O pedido do link do cliente (código + token). */
+export async function loadCustomerOrder(ctx: Ctx, code: string, token: string): Promise<OrderRecord> {
   const order = await ctx.store.getOrderByCode(code.toUpperCase());
   // mesma resposta para "não existe" e "token errado": não revela quais códigos existem
   if (!order || !safeEqual(order.viewToken, token)) {
     throw new HttpError(404, "not_found", "Pedido não encontrado. Confira o link ou o código.");
   }
-  return customerOrderDto(ctx, order);
+  return order;
+}
+
+export async function getOrderForCustomer(ctx: Ctx, code: string, token: string): Promise<OrderDto> {
+  return customerOrderDto(ctx, await loadCustomerOrder(ctx, code, token));
 }
 
 // ───────── Dono ─────────
@@ -258,6 +270,7 @@ export async function listOrders(
         modelsRunning: previews.filter((p) => p?.options.productType !== "quadro" && (p?.modelStatus === "processing" || p?.modelStatus === "queued")).length,
         estimateCents: o.estimateCents,
         voucherCode: o.voucherCode,
+        paymentStatus: o.paymentStatus,
         thumbUrl: first?.imagePath ? await ctx.files.signedUrl(first.imagePath, URL_TTL_SECONDS) : undefined,
       };
     }),
@@ -304,7 +317,7 @@ export async function updateOrderAdmin(
 }
 
 /** Dispara o arquivo 3D de todos os itens; um erro num item não derruba o pedido. */
-async function autoStartModels(ctx: Ctx, order: OrderRecord) {
+export async function autoStartModels(ctx: Ctx, order: OrderRecord) {
   for (const item of order.items) {
     if (item.productType === "quadro") continue;
     try {

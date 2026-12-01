@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800">
   <!-- Luna e base: contorno alinhado a tipo-na-pose.webp, sem mesa ou sombra externa. -->
-  <path fill="#fff" d="
+  <!-- O traço alarga a máscara 1,2 px: cobre a borda da cor original da foto. -->
+  <path fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" d="
     M139.5 490.5
     L230.5 466.8
     C229.3 458.4 229.2 451.4 229.7 444.7

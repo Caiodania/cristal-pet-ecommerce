@@ -4,6 +4,8 @@
 
 import { resolveAuth, type AuthProvider } from "./accounts";
 import { loadConfig, type ServerConfig } from "./env";
+import { resolvePayments } from "./payments";
+import type { PaymentProvider } from "./payments/types";
 import { resolveProviders, type Providers } from "./providers";
 import { createMemoryStore } from "./store/memory";
 import { createSupabaseStore } from "./store/supabase";
@@ -17,6 +19,8 @@ export type Ctx = {
   providers: Providers;
   /** Login dos clientes (cadastro, entrar, recuperar senha). */
   auth: AuthProvider;
+  /** Pagamento pelo site (Mercado Pago); null = desligado, o pagamento é combinado no WhatsApp. */
+  payments: PaymentProvider | null;
   now: () => Date;
 };
 
@@ -52,6 +56,7 @@ export function createContext(
     files,
     providers: overrides.providers ?? resolveProviders(config),
     auth: overrides.auth ?? resolveAuth(config, now),
+    payments: overrides.payments !== undefined ? overrides.payments : resolvePayments(config, now),
     now,
   };
 }

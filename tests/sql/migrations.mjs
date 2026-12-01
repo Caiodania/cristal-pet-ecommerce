@@ -1,4 +1,4 @@
-// Valida as migrations do Supabase (0001 a 0005) num Postgres de verdade (PGlite, WASM),
+// Valida as migrations do Supabase (0001 a 0007) num Postgres de verdade (PGlite, WASM),
 // sem precisar de projeto nem de internet: gatilho do Auth, cota de prévias
 // (reserve_preview), pedido com conta e endereço de entrega, cascatas e RLS.
 //
@@ -226,6 +226,50 @@ check("pedido sem voucher: nada de voucher gravado", plainRow.voucher_id === nul
 check("voucher já usado não pode ser apagado (o histórico dos pedidos fica)", !!(await fails(`delete from vouchers where id = $1`, [voucher.id])));
 const vRls = await all(`select relname, relrowsecurity from pg_class where relname in ('vouchers','voucher_redemptions')`);
 check("RLS ligado nas tabelas de voucher", vRls.length === 2 && vRls.every((r) => r.relrowsecurity), JSON.stringify(vRls));
+
+// ───────── pagamentos (0006) ─────────
+const v0006 = readFileSync(new URL("0006_pagamentos.sql", root), "utf8");
+await db.exec(v0006);
+await db.exec(v0006);
+check("0006 aplica por cima da 0005 e roda de novo sem erro", true);
+const applyPay = async (status, cents, confirmNote, event) =>
+  (await one(`select apply_order_payment($1, $2::jsonb, $3, $4::jsonb) as confirmed`, [
+    plain,
+    JSON.stringify({ provider: "mercadopago", id: "123456", status, status_detail: "x", method: "pix", installments: 1, paid_cents: cents, paid_at: status === "approved" ? "2026-11-22T12:00:00-03:00" : null }),
+    confirmNote,
+    event ? JSON.stringify(event) : null,
+  ])).confirmed;
+const payRow = () => one(`select status, payment_status, payment_id, payment_method, paid_cents, paid_at from orders where id = $1`, [plain]);
+const confirmedEvents = async () => (await one(`select count(*)::int n from order_events where order_id = $1 and status = 'confirmed'`, [plain])).n;
+check("Pix pendente: grava o pagamento sem confirmar", (await applyPay("pending", 24000, null, null)) === false && (await payRow()).status === "new" && (await payRow()).payment_status === "pending");
+check("aprovado: confirma o pedido novo, com o evento do cliente", (await applyPay("approved", 24000, "Pagamento aprovado pelo Mercado Pago (Pix).", null)) === true && (await payRow()).status === "confirmed" && (await confirmedEvents()) === 1, JSON.stringify(await payRow()));
+check("aprovado de novo (aviso repetido): não confirma duas vezes", (await applyPay("approved", 24000, "Pagamento aprovado pelo Mercado Pago (Pix).", null)) === false && (await confirmedEvents()) === 1);
+const paidRow = await payRow();
+check("guarda número, forma, valor e data do pagamento", paidRow.payment_id === "123456" && paidRow.payment_method === "pix" && paidRow.paid_cents === 24000 && !!paidRow.paid_at, JSON.stringify(paidRow));
+await applyPay("refunded", 24000, null, { status: "confirmed", note: "[interno] Pagamento nº 123456 devolvido no Mercado Pago." });
+check("devolvido: anota na linha do tempo sem mudar o status do pedido", (await payRow()).status === "confirmed" && (await payRow()).payment_status === "refunded" && !!(await one(`select 1 as ok from order_events where order_id = $1 and note like '[interno] Pagamento nº 123456 devolvido%'`, [plain])));
+check("status de pagamento fora da lista é recusado", !!(await fails(`update orders set payment_status = 'pago' where id = $1`, [plain])));
+check("pedido inexistente dá erro (não grava nada)", (await fails(`select apply_order_payment('00000000-0000-4000-8000-000000000000', '{}'::jsonb, null, null)`))?.message?.includes("order_not_found"));
+
+// ───────── vouchers em lote e entrega (0007) ─────────
+const v0007 = readFileSync(new URL("0007_vouchers_entrega.sql", root), "utf8");
+await db.exec(v0007);
+await db.exec(v0007);
+check("0007 aplica por cima da 0006 e roda de novo sem erro", true);
+const vouchersBefore = (await one(`select count(*)::int n from vouchers`)).n;
+check("0007 não mexe nos vouchers que já existem", vouchersBefore > 0 && (await one(`select count(*)::int n from vouchers where delivered_at is null and delivered_to is null`)).n === vouchersBefore);
+// lote num insert só: um código repetido derruba o lote inteiro
+check("lote com um código repetido não grava nenhum", !!(await fails(`insert into vouchers (code, label) values ('LOTE-0001', 'Natal 2026'), ('LOTE-0001', 'Natal 2026')`)) && (await one(`select count(*)::int n from vouchers where code = 'LOTE-0001'`)).n === 0);
+await db.query(`insert into vouchers (code, label) values ('LOTE-0001', 'Natal 2026'), ('LOTE-0002', 'Natal 2026')`);
+await db.query(`update vouchers set delivered_to = 'Maria Souza', delivered_at = now() where code = 'LOTE-0002'`);
+const lote = await all(`select code, used_up, search_text, delivered_to from vouchers where code like 'LOTE-%' order by code`);
+check("used_up e search_text são calculados pelo banco", lote[0].used_up === false && lote[1].search_text === "lote-0002 natal 2026 maria souza", JSON.stringify(lote));
+await db.query(`update vouchers set uses = 1 where code = 'LOTE-0001'`);
+check("used_up acompanha o uso (uses >= max_uses)", (await one(`select used_up from vouchers where code = 'LOTE-0001'`)).used_up === true);
+check("used_up não pode ser escrito à mão", !!(await fails(`update vouchers set used_up = false where code = 'LOTE-0001'`)));
+check("para quem foi entregue: no máximo 120 caracteres", !!(await fails(`update vouchers set delivered_to = repeat('x', 121) where code = 'LOTE-0002'`)));
+const toDeliver = await all(`select code from vouchers where active and not used_up and delivered_at is null and (expires_at is null or expires_at >= now()) and code like 'LOTE-%'`);
+check("'Para entregar' (o filtro do painel): só o que está ativo, sem uso e sem entrega", toDeliver.length === 0, JSON.stringify(toDeliver));
 
 // ───────── sessões e remoção de conta ─────────
 await db.query(`insert into customer_sessions (token_hash, user_id, expires_at) values ('hash1', $1, now() + interval '30 days')`, [anaId]);

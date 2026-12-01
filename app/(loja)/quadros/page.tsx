@@ -4,16 +4,25 @@ import { Accent, Section, SectionHeader } from "@/components/ui/Section";
 import { Accordion } from "@/components/ui/Accordion";
 import { CheckIcon } from "@/components/ui/icons";
 import { PortraitVisual } from "@/components/store/PortraitVisual";
-import { portraitCatalog } from "@/content/quadros";
+import { QuadrosEmBreve } from "@/components/sections/QuadrosEmBreve";
+import { portraitCatalog, portraitsOnSale } from "@/content/quadros";
 import { previewsPerAccount } from "@/content/estatua";
 
-export const metadata: Metadata = {
-  title: "Quadros personalizados do seu pet",
-  description: "Transforme a foto do seu pet em um quadro personalizado. Escolha o estilo e a moldura, veja a prévia e combine o pedido pelo WhatsApp.",
-  alternates: { canonical: "/quadros" },
-};
+// Enquanto os quadros não estão à venda (content/quadros.ts), a página mostra "em breve",
+// fora do Google. A vitrine dos quadros fica pronta aqui embaixo para o lançamento.
+export const metadata: Metadata = portraitsOnSale
+  ? {
+      title: "Quadros personalizados do seu pet",
+      description: "Transforme a foto do seu pet em um quadro personalizado. Escolha o estilo e a moldura, veja a prévia e combine o pedido pelo WhatsApp.",
+      alternates: { canonical: "/quadros" },
+    }
+  : { title: "Quadros personalizados: em breve", robots: { index: false, follow: true } };
 
 export default function QuadrosPage() {
+  return portraitsOnSale ? <QuadrosVitrine /> : <QuadrosEmBreve />;
+}
+
+function QuadrosVitrine() {
   return (
     <main id="conteudo">
       <Section tone="gold" wave="snow" labelledBy="quadros-titulo">

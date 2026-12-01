@@ -1,5 +1,15 @@
 // Catálogo inicial de quadros. Tamanhos e acabamentos dependem de confirmação
 // do parceiro antes do fechamento pelo WhatsApp. Preços não definidos = null.
+
+/**
+ * Os quadros estão à venda? Por enquanto NÃO (22/11/2026: a loja começa só com as
+ * esculturas). Com `false`, os quadros somem do menu, da vitrine, do rodapé, do
+ * carrinho e dos textos; /quadros mostra "em breve"; e o servidor recusa prévia e
+ * pedido de quadro (nada de gasto com IA). O código dos quadros continua aqui, pronto:
+ * para lançar, defina preços abaixo, troque para `true` e siga docs/quadros.md.
+ */
+export const portraitsOnSale = false;
+
 export type PortraitSize = {
   id: string;
   label: string;

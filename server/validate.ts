@@ -6,10 +6,12 @@ import { priceItem } from "../lib/loja/estimativa";
 import {
   BR_STATES,
   VOUCHER_CODE_PATTERN,
+  VOUCHER_FILTERS,
   normalizeVoucherCode,
   type Address,
   type DeliveryMethod,
   type ItemConfig,
+  type VoucherFilter,
 } from "../lib/loja/tipos";
 import { HttpError } from "./http";
 
@@ -160,15 +162,32 @@ export function parseVoucherInput(raw: unknown) {
   };
 }
 
+/** Lote de vouchers de uso único (painel do dono): quantos, o motivo e a validade. */
+export function parseVoucherBatch(raw: unknown, max: number) {
+  const o = requireRecord(raw, "lote");
+  return {
+    count: intIn(o.count, 1, max, `Quantidade de códigos: de 1 a ${max} por vez.`),
+    label: cleanText(o.label, 120),
+    expiresOn: o.expiresOn === undefined || o.expiresOn === null || o.expiresOn === "" ? undefined : parseDate(o.expiresOn),
+  };
+}
+
+/** Filtro da lista de vouchers (ausente ou desconhecido = todos). */
+export const parseVoucherFilter = (value: string | null): VoucherFilter =>
+  (VOUCHER_FILTERS as readonly string[]).includes(value ?? "") ? (value as VoucherFilter) : "all";
+
 /** O que o dono muda num voucher que já existe (o código, não: já foi divulgado). */
 export function parseVoucherPatch(raw: unknown) {
   const o = requireRecord(raw, "voucher");
   if (o.active !== undefined && typeof o.active !== "boolean") throw bad("Ativo deve ser sim ou não.");
+  if (o.delivered !== undefined && typeof o.delivered !== "boolean") throw bad("Entregue deve ser sim ou não.");
   return {
     active: o.active as boolean | undefined,
     label: o.label === undefined ? undefined : (cleanText(o.label, 120) ?? null),
     maxUses: o.maxUses === undefined ? undefined : intIn(o.maxUses, 1, 1000, "Quantidade de usos: de 1 a 1000."),
     expiresOn: o.expiresOn === undefined ? undefined : o.expiresOn === null || o.expiresOn === "" ? null : parseDate(o.expiresOn),
+    delivered: o.delivered as boolean | undefined,
+    deliveredTo: o.deliveredTo === undefined ? undefined : (cleanText(o.deliveredTo, 120) ?? null),
   };
 }
 

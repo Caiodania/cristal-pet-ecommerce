@@ -17,8 +17,12 @@ import { estimate, formatCents, formatInstallments } from "@/lib/loja/estimativa
 import { fallbackMessage, orderMessage, whatsappUrl } from "@/lib/loja/pedido-whatsapp";
 import type { OrderDto, VoucherCheckDto } from "@/lib/loja/tipos";
 import { promo } from "@/content/promocao";
+import { portraitsOnSale } from "@/content/quadros";
 import { PromoNudge } from "./PromoNudge";
+import { PayButton } from "./PayButton";
+import { useConfig } from "@/lib/loja/useConfig";
 import { VoucherField, type VoucherChoice } from "./VoucherField";
+import { forgetVoucher, useSavedVoucher } from "@/lib/loja/voucher-guardado";
 
 // ───────── Item do carrinho ─────────
 
@@ -29,6 +33,7 @@ function CartItemRow({
   unitCents,
   gift,
   tag,
+  unavailable,
   onRemove,
   onGone,
 }: {
@@ -38,6 +43,8 @@ function CartItemRow({
   gift?: boolean;
   /** O presente do voucher ou o desconto da promoção neste item. */
   tag?: string;
+  /** Produto fora de venda (quadro guardado num carrinho antigo): precisa sair do carrinho. */
+  unavailable?: boolean;
   onRemove: () => void;
   onGone: (id: string) => void;
 }) {
@@ -92,6 +99,11 @@ function CartItemRow({
         {tag && (
           <p className="w-fit rounded-full bg-gold-mist px-3 py-0.5 text-sm font-bold text-gold-deep">{tag}</p>
         )}
+        {unavailable && (
+          <p role="alert" className="text-sm font-semibold text-danger">
+            Os quadros ainda não estão à venda. Remova este item para enviar o pedido.
+          </p>
+        )}
         {preview.status === "gone" && (
           <p role="alert" className="text-sm font-semibold text-danger">
             Esta prévia expirou. Remova o item e gere uma nova prévia.
@@ -109,7 +121,7 @@ function CartItemRow({
 
 // ───────── Pedido enviado ─────────
 
-function Sent({ order, token }: { order: OrderDto; token: string; items: CartItem[] }) {
+function Sent({ order, token, payError }: { order: OrderDto; token: string; items: CartItem[]; payError?: string }) {
   const trackUrl = `${window.location.origin}/pedido?c=${order.code}&t=${token}`;
   const message = orderMessage({
     code: order.code,
@@ -119,6 +131,37 @@ function Sent({ order, token }: { order: OrderDto; token: string; items: CartIte
     discountCents: order.discountCents,
     voucherCode: order.voucherCode,
   });
+  // pagamento pelo site: o próximo passo é pagar (o carrinho tentou abrir e não conseguiu)
+  if (order.canPay) {
+    return (
+      <div className="mx-auto grid max-w-2xl gap-6 text-center">
+        <Alert tone="success">Pedido registrado!</Alert>
+        <div>
+          <p className="text-ink-soft">O código do seu pedido é</p>
+          <p className="font-display text-5xl font-extrabold text-pink-deep">{order.code}</p>
+        </div>
+        <p className="text-lead text-ink-soft">
+          Falta pagar {formatCents(order.estimateCents)} pelo Mercado Pago. Se for entrega, o frete a gente combina com
+          você no WhatsApp depois.
+        </p>
+        <div className="mx-auto w-full max-w-sm">
+          <PayButton code={order.code} token={token} initialError={payError} />
+        </div>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button href={`/pedido?c=${order.code}&t=${token}`} variant="secondary" size="md">
+            Ver o pedido
+          </Button>
+          <Button href={whatsappUrl(message)} variant="ghost" size="md">
+            Prefiro combinar pelo WhatsApp
+          </Button>
+        </div>
+        <p className="text-sm text-ink-soft">
+          O pedido também fica em <Link href="/meus-pedidos" className="font-semibold text-pink-deep underline underline-offset-4">Meus pedidos</Link>, onde dá para pagar depois.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto grid max-w-2xl gap-6 text-center">
       <Alert tone="success">Pedido registrado!</Alert>
@@ -127,8 +170,9 @@ function Sent({ order, token }: { order: OrderDto; token: string; items: CartIte
         <p className="font-display text-5xl font-extrabold text-pink-deep">{order.code}</p>
       </div>
       <p className="text-lead text-ink-soft">
-        Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp. Lá combinamos o pagamento e a
-        entrega com você.
+        {order.estimateCents === 0
+          ? "O seu presente está registrado e não tem nada a pagar. Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp para combinarmos a entrega."
+          : "Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp. Lá combinamos o pagamento e a entrega com você."}
       </p>
       <div className="flex flex-wrap justify-center gap-3">
         <Button href={whatsappUrl(message)} size="lg">
@@ -166,14 +210,41 @@ export function CartView() {
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<{ message: string; offerFallback: boolean }>();
   const [gone, setGone] = useState<string[]>([]);
-  const [sent, setSent] = useState<{ order: OrderDto; token: string; items: CartItem[] }>();
+  const [sent, setSent] = useState<{ order: OrderDto; token: string; items: CartItem[]; payError?: string }>();
+  // indo para o Mercado Pago: a tela fica no "abrindo" até a página dele carregar
+  const [redirecting, setRedirecting] = useState(false);
+  const config = useConfig();
   const [voucher, setVoucher] = useState<VoucherCheckDto>();
   // qual escultura do carrinho vira a de 10 cm do voucher (id do item; sem escolha = a primeira)
   const [voucherItemId, setVoucherItemId] = useState<string>();
   const formRef = useRef<HTMLFormElement>(null);
 
+  // voucher que veio pelo link do dono: o carrinho aplica sozinho (o servidor confere)
+  const saved = useSavedVoucher();
+  const [savedError, setSavedError] = useState<string>();
+  const tried = useRef<string | null>(null);
+  const hasSculpture = cart.items.some((i) => i.options.productType !== "quadro");
+  useEffect(() => {
+    if (!saved || voucher || !user || !hasSculpture || tried.current === saved) return;
+    tried.current = saved;
+    api
+      .checkVoucher(saved)
+      .then((ok) => {
+        setVoucher(ok);
+        setSavedError(undefined);
+      })
+      .catch((error) => {
+        // código que não vale mais sai deste aparelho; sem rede, fica para digitar depois
+        if (error instanceof ApiError && error.code.startsWith("voucher_")) forgetVoucher();
+        setSavedError(
+          `Não deu para usar o voucher ${saved}: ${error instanceof ApiError ? error.message : "confira a internet e digite o código abaixo."}`,
+        );
+      });
+  }, [saved, voucher, user, hasSculpture]);
+
   const markGone = useCallback((id: string) => setGone((current) => (current.includes(id) ? current : [...current, id])), []);
 
+  if (redirecting) return <Loading>Abrindo o pagamento no Mercado Pago…</Loading>;
   if (sent) return <Sent {...sent} />;
 
   // as prévias do carrinho são da conta: sem login não dá para ver nem enviar
@@ -192,16 +263,20 @@ export function CartView() {
     return (
       <div className="mx-auto grid max-w-md justify-items-center gap-4 text-center">
         <p className="font-display text-2xl font-extrabold">Seu carrinho está vazio</p>
-        <p className="text-ink-soft">Crie uma escultura ou um quadro do seu pet para começar.</p>
+        <p className="text-ink-soft">
+          {portraitsOnSale ? "Crie uma escultura ou um quadro do seu pet para começar." : "Crie a escultura do seu pet para começar."}
+        </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Button href="/personalizar">Criar escultura</Button>
-          <Button href="/quadros/personalizar" variant="secondary">Criar meu quadro</Button>
+          {portraitsOnSale && <Button href="/quadros/personalizar" variant="secondary">Criar meu quadro</Button>}
         </div>
       </div>
     );
   }
 
   const sculptures = cart.items.filter((i) => i.options.productType !== "quadro");
+  // quadro guardado no carrinho de antes da pausa: o servidor recusaria o pedido
+  const isUnavailable = (item: CartItem) => !portraitsOnSale && item.options.productType === "quadro";
   const giftItem = voucher ? (sculptures.find((i) => i.id === voucherItemId) ?? sculptures[0]) : undefined;
   const voucherIndex = giftItem ? cart.items.indexOf(giftItem) : undefined;
   const totals = estimate(cart.items.map((i) => i.options), undefined, undefined, { voucherIndex });
@@ -219,6 +294,8 @@ export function CartView() {
     title: `${productLabel(i.options)} ${i.options.petName ? `de ${i.options.petName}` : "do seu pet"}`,
     details: productDetails(i.options),
   }));
+  // pagamento pelo site: ligado na loja e o pedido tem valor (quadros "a combinar" e só voucher vão pelo WhatsApp)
+  const payNow = !!config?.payments && totals.totalCents !== null && totals.totalCents > 0;
   // o que vai no pedido (e na mensagem de plano B): a escultura do voucher já em 10 cm
   const orderItems = cart.items.map((i) => (i === giftItem ? asVoucherGift(i.options) : i.options));
 
@@ -247,6 +324,10 @@ export function CartView() {
       setFailure({ message: "Remova do carrinho os itens com a prévia expirada.", offerFallback: false });
       return;
     }
+    if (cart.items.some(isUnavailable)) {
+      setFailure({ message: "Os quadros ainda não estão à venda: remova o quadro do carrinho para enviar o pedido.", offerFallback: false });
+      return;
+    }
     if (voucher && !giftItem) {
       setFailure({ message: "O voucher vale uma escultura de 10 cm: adicione uma escultura ao carrinho ou remova o voucher.", offerFallback: false });
       return;
@@ -270,6 +351,24 @@ export function CartView() {
       });
       history.add({ code: order.code, token, createdAt: order.createdAt, itemCount: order.items.length });
       cart.clear();
+      if (order.voucherCode) forgetVoucher();
+      if (order.canPay) {
+        // o pedido já está gravado: se o pagamento não abrir, a tela seguinte deixa tentar de novo
+        try {
+          const { url } = await api.payOrder(order.code, token);
+          setRedirecting(true);
+          window.location.assign(url);
+          return;
+        } catch (error) {
+          setSent({
+            order,
+            token,
+            items,
+            payError: error instanceof ApiError ? error.message : "Não foi possível abrir o pagamento agora. Tente de novo.",
+          });
+          return;
+        }
+      }
       setSent({ order, token, items });
     } catch (error) {
       if (error instanceof ApiError && error.code === "login_required") void account.refresh(); // sessão vencida: o carrinho pede o login
@@ -301,6 +400,7 @@ export function CartView() {
             unitCents={totals.unitCents[index] ?? null}
             gift={index === voucherIndex}
             tag={tagOf(index)}
+            unavailable={isUnavailable(item)}
             onRemove={() => cart.remove(item.id)}
             onGone={markGone}
           />
@@ -309,9 +409,11 @@ export function CartView() {
           <Button href="/personalizar" variant="ghost">
             + Criar uma escultura
           </Button>
-          <Button href="/quadros/personalizar" variant="ghost">
-            + Criar um quadro
-          </Button>
+          {portraitsOnSale && (
+            <Button href="/quadros/personalizar" variant="ghost">
+              + Criar um quadro
+            </Button>
+          )}
         </li>
       </ul>
       <PromoNudge
@@ -354,16 +456,22 @@ export function CartView() {
           <p className="text-sm text-ink-soft">
             {totals.totalCents === 0
               ? "Pedido de presente com o voucher. Se for para entregar, o frete é combinado com você no WhatsApp."
-              : formatInstallments(totals.totalCents)
+              : payNow
+                ? `Pague pelo Mercado Pago: à vista no Pix${formatInstallments(totals.totalCents) ? ` ou ${formatInstallments(totals.totalCents)} no cartão` : " ou no cartão"}. Se for entrega, o frete é combinado com você no WhatsApp.`
+                : formatInstallments(totals.totalCents)
                 ? `À vista ou ${formatInstallments(totals.totalCents)}. O frete e a forma de pagamento são combinados com você no WhatsApp.`
                 : "O valor final e o pagamento são combinados com você no WhatsApp."}
           </p>
         </div>
 
+        {savedError && !voucher && <Alert tone="info">{savedError}</Alert>}
         <VoucherField
           applied={voucher}
           onApply={setVoucher}
-          onRemove={() => setVoucher(undefined)}
+          onRemove={() => {
+            setVoucher(undefined);
+            forgetVoucher();
+          }}
           choices={voucherChoices}
           chosenId={giftItem?.id}
           onChoose={setVoucherItemId}
@@ -390,7 +498,7 @@ export function CartView() {
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           error={errors.phone}
-          hint="Com DDD. É por ele que combinamos o pagamento e a entrega."
+          hint={payNow || totals.totalCents === 0 ? "Com DDD. É por ele que combinamos a entrega." : "Com DDD. É por ele que combinamos o pagamento e a entrega."}
         />
         <EntregaForm value={entrega} onChange={(patch) => setEntrega((now) => ({ ...now, ...patch }))} errors={errors} />
         <TextAreaField
@@ -437,7 +545,7 @@ export function CartView() {
         )}
 
         <Button type="submit" size="lg" disabled={submitting} icon={<ArrowRightIcon className="text-lg" />} iconPosition="end">
-          {submitting ? "Enviando…" : "Enviar pedido"}
+          {submitting ? "Enviando…" : payNow ? "Enviar pedido e pagar" : "Enviar pedido"}
         </Button>
         {submitting && <Loading>Registrando o pedido…</Loading>}
       </form>

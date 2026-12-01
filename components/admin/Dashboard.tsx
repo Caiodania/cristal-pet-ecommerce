@@ -10,6 +10,7 @@ import { formatCents } from "@/lib/loja/estimativa";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABEL,
+  PAYMENT_STATUS_LABEL,
   type AdminOrderSummaryDto,
   type AdminStatsDto,
   type OrderStatus,
@@ -202,6 +203,11 @@ export function Dashboard() {
                         {formatCents(order.estimateCents)}
                         {order.voucherCode && (
                           <span className="block text-sm font-semibold text-gold-deep">Voucher {order.voucherCode}</span>
+                        )}
+                        {order.paymentStatus && (
+                          <span className={`block text-sm font-semibold ${order.paymentStatus === "approved" ? "text-navy" : "text-ink-soft"}`}>
+                            {order.paymentStatus === "approved" ? "✓ Pago no site" : PAYMENT_STATUS_LABEL[order.paymentStatus]}
+                          </span>
                         )}
                       </span>
                     </td>

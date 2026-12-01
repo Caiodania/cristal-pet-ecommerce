@@ -23,7 +23,7 @@ Tempo: uns 30 a 40 minutos.
 2. Abra no GitHub o arquivo `supabase/migrations/0001_init.sql` do seu repositório, clique em **Raw**, copie tudo e cole no editor. Clique **Run**. Deve aparecer *Success. No rows returned*.
 3. Nova query, agora com o conteúdo de `supabase/migrations/0002_contas.sql`. **Run**.
 4. Nova query com o conteúdo de `supabase/migrations/0003_envio.sql` (endereço de entrega do pedido). **Run**.
-5. Depois, na ordem, `0004_quadros.sql` (quadros) e `0005_vouchers.sql` (vouchers). **Run** em cada uma. *Numa instalação que já funciona, rode só as que ainda não rodou.*
+5. Depois, na ordem, `0004_quadros.sql` (quadros), `0005_vouchers.sql` (vouchers), `0006_pagamentos.sql` (Mercado Pago) e `0007_vouchers_entrega.sql` (vouchers em lote). **Run** em cada uma. *Numa instalação que já funciona, rode só as que ainda não rodou.*
 6. Confira: **Table Editor** deve listar `previews`, `orders`, `order_items`, `order_events`, `profiles` e `customer_sessions`; **Storage** deve ter o bucket `cristal-pet` (privado).
 
 Se der erro dizendo que algo "already exists", você rodou o mesmo arquivo duas vezes: ignore. Os avisos de "RLS enabled, no policy" são esperados: é de propósito (só o servidor acessa as tabelas).

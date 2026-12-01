@@ -178,6 +178,8 @@ try {
   check('vitrine: 1 h1 e CTA "Criar minha escultura" leva a /personalizar', home.h1 === 1 && home.cta.length >= 2 && home.cta.every((h) => h.startsWith('/personalizar')), JSON.stringify(home.cta))
   check('vitrine: faixa da promoção no topo ("Leve 2 esculturas…") com link para criar', /Leve 2 esculturas e ganhe 10% de desconto na segunda/.test(home.text) && !!(await evaluate(`!!document.querySelector('aside[aria-label="Promoção"] a[href="/personalizar"]')`)))
   check('vitrine: sem conteúdo institucional (banho e tosa, franquia, filhotes…)', !/banho e tosa|franquia|filhote|unidade móvel|IPOPE/i.test(home.text.replace(/Agendar/g, '')))
+  // os quadros ainda não estão à venda (content/quadros.ts): nada de quadro no menu, na vitrine e no rodapé
+  check('vitrine: só esculturas (nenhum link para quadros, nenhuma seção de quadros)', !(await evaluate(`!!document.querySelector('a[href^="/quadros"]')`)) && !/quadro/i.test(home.text), (home.text.match(/.{0,40}quadro.{0,40}/i) || [''])[0])
   await waitFor(`!!document.querySelector('header button[aria-label="Faça login"]')`, 8000, 'botão "Faça login" no cabeçalho')
   check('visitante navega sem conta: o cabeçalho mostra "Faça login" (e não "Minha conta")', !(await evaluate(`!!document.querySelector('header button[aria-label="Minha conta"]')`)))
   await waitFor(`document.querySelector('[role=status]')?.textContent.includes('Modo demonstração')`, 8000)
@@ -193,6 +195,10 @@ try {
   await shot('00b-monte-a-sua')
   await go('/personalizar?tamanho=grande&tipo=busto&cor=preto')
   check('configurador: tamanho, tipo e cor vindos da vitrine já começam no passo do nome', /Qual é o nome do seu pet/.test(await text()) && /Grande/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)) && /Preto/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)))
+  await go('/quadros')
+  check('/quadros: mostra "em breve" (fora do Google) e leva à escultura', /Os quadros chegam em breve/.test(await text()) && (await evaluate(`document.querySelector('meta[name=robots]')?.content ?? ''`)).includes('noindex') && !!(await evaluate(`!!document.querySelector('main a[href="/personalizar"]')`)))
+  await go('/quadros/personalizar')
+  check('/quadros/personalizar: também "em breve", sem o configurador de quadro', /Os quadros chegam em breve/.test(await text()) && !(await evaluate(`!!document.querySelector('input[type=file]')`)))
   await go('/')
 
   // ───────── 2. configurador ─────────
@@ -372,6 +378,8 @@ try {
   await type('input[autocomplete="current-password"]', accountPassword)
   await click('button[type=submit]', 'Entrar')
   await waitFor(`!!document.querySelector('header button[aria-label="Minha conta"]')`, 10000, 'cliente logado')
+  // o login ainda redireciona para a conta: abrir o menu antes disso o fecharia
+  await waitFor(`location.pathname === '/minha-conta'`, 8000, 'cliente na conta')
   await click('header button[aria-label="Minha conta"]')
   const customerMenu = await evaluate(`document.querySelector('header [id]:not(svg)')?.closest('div.relative')?.innerText ?? ''`)
   check('cliente comum: o menu da conta não mostra o painel', /Minha conta/.test(customerMenu) && !/Painel/.test(customerMenu), customerMenu.replace(/\n/g, ' | ').slice(0, 160))
@@ -488,19 +496,57 @@ try {
   await waitFor(`document.querySelectorAll('.orders-table tbody tr').length === 1`, 5000)
   check('a lista mostra quantos arquivos 3D do pedido estão prontos', /1 de 1 pronto/.test(await text()))
 
-  // vouchers: criar, ver na lista e desativar
+  // vouchers: gerar um lote, ver em "Para entregar", marcar quem recebeu, criar um código só e desativar
   await go('/admin/vouchers')
-  await waitFor(`document.body.innerText.includes('Criar voucher')`, 8000, 'página de vouchers')
-  await type('input[maxlength="120"]', 'Teste E2E')
-  await click('button[type=submit]', 'Criar voucher')
-  await waitFor(`/Voucher criado/.test(document.body.innerText) && document.querySelectorAll('.orders-table tbody tr').length >= 1`, 8000, 'voucher criado e listado')
-  const vouchersText = await text()
-  check('painel: cria voucher com código gerado (AUMOR-…) e lista como ativo', /AUMOR-[A-Z0-9]{8}/.test(vouchersText) && /ATIVO/.test(vouchersText) && vouchersText.includes('Teste E2E'))
-  check('painel: o voucher criado tem "Mandar no WhatsApp" com a escultura de 10 cm e o código na mensagem', await evaluate(`[...document.querySelectorAll('a')].some((a) => /Mandar no WhatsApp/.test(a.textContent) && /wa\\.me\\/\\?text=[\\s\\S]*10 cm[\\s\\S]*AUMOR-/.test(decodeURIComponent(a.href)))`))
+  await waitFor(`document.body.innerText.includes('Criar voucher') && /Para entregar \\(\\d+\\)/.test(document.body.innerText)`, 8000, 'página de vouchers')
+  const setValue = (sel, value) => evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await setValue('form[aria-labelledby=novo-voucher] input[type=number]', '3')
+  // um nome por rodada: a busca do lote não pega os vouchers de uma rodada anterior no mesmo servidor
+  const loteLabel = `Teste E2E ${stamp}`
+  await type('form[aria-labelledby=novo-voucher] input[maxlength="120"]', loteLabel)
+  await click('button[type=submit]', 'Gerar 3 códigos')
+  await waitFor(`document.body.innerText.includes('3 códigos criados no lote "${loteLabel}"')`, 8000, 'lote criado')
+  check('painel: gera um lote de 3 códigos de uso único (AUMOR-…)', (await evaluate(`[...document.querySelectorAll('[role=status] li')].filter((li) => /^AUMOR-[A-Z0-9]{8}$/.test(li.textContent)).length`)) === 3)
+  check('painel: o lote traz copiar, imprimir cartões e baixar planilha', await evaluate(`['Copiar os códigos (3)', 'Imprimir cartões', 'Baixar planilha'].every((t) => [...document.querySelectorAll('[role=status] button')].some((b) => b.textContent.includes(t)))`))
+  // a planilha: o conteúdo do arquivo que o navegador baixa
+  await evaluate(`(() => { const real = URL.createObjectURL; window.__csv = ''; URL.createObjectURL = (b) => { b.arrayBuffer().then((buf) => { window.__csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(buf) }); return real.call(URL, b) } })()`)
+  await click('[role=status] button', 'Baixar planilha')
+  await waitFor(`!!window.__csv`, 5000, 'planilha')
+  const csv = await evaluate('window.__csv')
+  check('painel: a planilha traz os 3 códigos, o lote e o link de cada um (acentos e ";" do Excel)', csv.charCodeAt(0) === 0xFEFF && csv.trim().split('\r\n').length === 4 && /^Código;Motivo ou lote;/.test(csv.slice(1)) && (csv.match(/personalizar\?voucher=AUMOR-/g) || []).length === 3 && csv.includes(loteLabel), csv.slice(0, 200))
+  await click('button', 'Ver o lote na lista')
+  await waitFor(`document.querySelectorAll('.orders-table tbody tr').length === 3 && /Para entregar \\(3\\)/.test(document.body.innerText)`, 8000, 'lote em "Para entregar"')
+  check('painel: a aba "Para entregar" mostra os 3 códigos do lote', /ATIVO/.test(await text()) && /Ainda não entregue/.test(await text()))
+  const firstCode = await evaluate(`document.querySelector('.orders-table tbody th .font-display')?.textContent`)
+  check('painel: o WhatsApp do voucher leva a mensagem com a escultura de 10 cm e o link que já aplica o código', await evaluate(`[...document.querySelectorAll('.orders-table a')].some((a) => /wa\\.me\\/\\?text=[\\s\\S]*10 cm[\\s\\S]*\\/personalizar\\?voucher=AUMOR-/.test(decodeURIComponent(a.href)))`))
+  await click('.orders-table button', 'Marcar como entregue')
+  await waitFor(`!!document.querySelector('.orders-table form input')`, 5000, 'campo "para quem"')
+  await type('.orders-table form input', 'Maria do Thor')
+  await click('.orders-table form button[type=submit]', 'Salvar como entregue')
+  await waitFor(`/Entregue para Maria do Thor/.test(document.body.innerText)`, 5000, 'voucher entregue')
+  check('painel: marca o voucher como entregue, com o nome de quem recebeu', true)
   await shot('13b-admin-vouchers', true)
+  await click('div[aria-label=Mostrar] button', 'Entregues')
+  await waitFor(`document.querySelectorAll('.orders-table tbody tr').length === 1 && /Entregues \\(1\\)/.test(document.body.innerText) && /Para entregar \\(2\\)/.test(document.body.innerText)`, 8000, 'aba Entregues')
+  check('painel: a aba "Entregues" separa o código entregue (e "Para entregar" fica com 2)', (await text()).includes(firstCode))
+  // um código só (ex.: sorteio), com "Mandar no WhatsApp"
+  await click('div[aria-label="Como criar"] button', 'Um código só')
+  await click('button[type=submit]', 'Criar voucher')
+  await waitFor(`/Voucher criado/.test(document.body.innerText)`, 8000, 'voucher criado')
+  check('painel: cria um código só, com "Mandar no WhatsApp" (escultura de 10 cm e o código)', await evaluate(`[...document.querySelectorAll('a')].some((a) => /Mandar no WhatsApp/.test(a.textContent) && /wa\\.me\\/\\?text=[\\s\\S]*10 cm[\\s\\S]*AUMOR-/.test(decodeURIComponent(a.href)))`))
+  await click('div[aria-label=Mostrar] button', 'Todos')
+  await waitFor(`/Todos \\(4\\)/.test(document.body.innerText) && document.querySelectorAll('.orders-table tbody tr').length >= 1`, 8000, 'aba Todos')
   await click('.orders-table button', 'Desativar')
   await waitFor(`document.body.innerText.includes('DESATIVADO')`, 5000, 'voucher desativado')
   check('painel: desativa o voucher', true)
+  // o link do voucher: o cliente chega com o código guardado e o endereço fica limpo
+  await go(`/personalizar?voucher=${firstCode}`)
+  await waitFor(`!!document.querySelector('aside[aria-label="Seu voucher"]')`, 8000, 'faixa do voucher')
+  check('link do voucher: a loja guarda o código, mostra a faixa e tira o código do endereço', (await text()).includes(`Voucher ${firstCode} guardado`) && !(await evaluate('location.search')).includes('voucher'))
+  await click('aside[aria-label="Seu voucher"] button', 'Não usar agora')
+  await waitFor(`!document.querySelector('aside[aria-label="Seu voucher"]')`, 5000, 'faixa some')
+  check('link do voucher: "Não usar agora" tira o voucher deste aparelho', true)
+  await go('/admin/vouchers')
 
   // sair: volta para a loja e o painel deixa de existir para este aparelho
   await click('header button', 'Sair')
@@ -573,6 +619,37 @@ try {
   await go('/meus-pedidos')
   await waitFor(`/CP-[A-Z0-9]{6}/.test(document.body.innerText)`, 8000, 'pedido da conta na lista')
   check('"Meus pedidos" logado lista os pedidos da conta (do servidor)', true)
+
+  // ───────── 8. presente: o cliente abre o link do voucher e faz o pedido sem pagar nada ─────────
+  phase = 'presente'
+  await go(`/personalizar?voucher=${firstCode}&tamanho=grande&tipo=sentado&cor=branco`)
+  await waitFor(`!!document.querySelector('aside[aria-label="Seu voucher"]')`, 8000, 'faixa do voucher')
+  check('link do voucher: as escolhas do endereço continuam valendo (Grande)', /Grande/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)))
+  await click('button', 'Continuar') // nome → foto
+  await setFile('input[type=file]', photoPath)
+  await waitFor(`!!document.querySelector('img[alt="A foto que você escolheu"]')`, 15000, 'foto do presente')
+  await click('button', 'Gerar a prévia')
+  await waitFor(`[...document.querySelectorAll('button')].some(b => b.textContent.includes('Gostei'))`, 30000, 'prévia do presente')
+  await click('button', 'Gostei')
+  await waitFor(`document.body.innerText.includes('adicionada ao carrinho')`, 5000, 'presente no carrinho')
+  // duas visitas ao carrinho: o voucher entra sozinho nas duas (o cliente não digita nada)
+  for (const visit of [1, 2]) {
+    await go('/carrinho')
+    await waitFor(`document.body.innerText.includes('Voucher ${firstCode} aplicado')`, 10000, `voucher aplicado sozinho (visita ${visit})`)
+  }
+  const giftCart = (await text()).replace(/\s+/g, ' ')
+  check('o carrinho aplica sozinho o voucher do link: Mini 10 cm, grátis e total R$ 0,00, sem "pagar"', /Mini 10 cm/.test(giftCart) && /Total R\$ 0,00/.test(giftCart) && !/Enviar pedido e pagar/.test(giftCart), giftCart.match(/Total.{0,30}/)?.[0])
+  await shot('22-carrinho-presente', true)
+  await click('label', 'Retirada com a loja')
+  await type('input[name=phone]', '(19) 99999-1234')
+  await click('form input[type=checkbox]')
+  await click('button', 'Enviar pedido')
+  await waitFor(`document.body.innerText.includes('Pedido registrado')`, 15000, 'pedido do presente registrado')
+  check('presente: a tela final diz que não há nada a pagar', /não tem nada a pagar/.test(await text()))
+  const giftWa = decodeURIComponent(await evaluate(`[...document.querySelectorAll('a')].find((a) => /Enviar o pedido pelo WhatsApp/.test(a.textContent))?.href ?? ''`))
+  check('presente: a mensagem do WhatsApp leva o código do voucher e "Total: grátis (voucher)"', giftWa.includes(firstCode) && /Total: grátis \(voucher\)/.test(giftWa) && /Mini 10 cm/.test(giftWa), giftWa.slice(0, 200))
+  check('presente: depois do pedido, o voucher sai deste aparelho', !(await evaluate(`!!document.querySelector('aside[aria-label="Seu voucher"]')`)))
+  await shot('23-presente-enviado', true)
 
   // esqueci a senha: a resposta é a mesma exista ou não a conta
   await go('/esqueci-a-senha')

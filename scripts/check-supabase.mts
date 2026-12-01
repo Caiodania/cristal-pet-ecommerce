@@ -22,6 +22,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { createContext } from "../server/context";
+import type { MockPaymentProvider } from "../server/payments/mock";
 import { handle } from "../server/router";
 
 try {
@@ -49,6 +50,8 @@ const ctx = createContext({
   AUTH_PROVIDER: "supabase",
   IMAGE_PROVIDER: "mock",
   MODEL_PROVIDER: "mock",
+  // pagamento simulado: este teste nunca fala com o Mercado Pago
+  PAYMENT_PROVIDER: "mock",
   MOCK_DELAY_MS: "0",
   ADMIN_EMAILS: ownerEmail,
   ADMIN_SESSION_SECRET: "check-supabase-" + Math.random().toString(36).slice(2),
@@ -85,7 +88,7 @@ const call = async (method: string, path: string, init: { json?: unknown; body?:
 const password = "Check-" + Math.random().toString(36).slice(2, 12) + "9";
 const options = { sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Teste" };
 const db = createClient(url, key, { auth: { persistSession: false } });
-const created = { orderCode: "", voucherOrderCode: "", voucherId: "", previewIds: [] as string[], paths: [] as string[], userId: "", ownerId: "" };
+const created = { orderCode: "", voucherOrderCode: "", voucherId: "", batchIds: [] as string[], previewIds: [] as string[], paths: [] as string[], userId: "", ownerId: "" };
 const address = {
   cep: "13330-000",
   street: "Rua México",
@@ -203,6 +206,10 @@ try {
   step("painel: o pedido mostra a conta que o fez", confirmed.data.accountEmail === email, String(confirmed.data.accountEmail));
   const stats = await call("GET", "/api/admin/stats", { cookie: admin });
   step("painel: contagem por status", stats.status === 200 && stats.data.byStatus?.confirmed >= 1);
+  // pagamento (migration 0006): um pagamento simulado aprovado é gravado pela função apply_order_payment
+  (ctx.payments as MockPaymentProvider).simulate({ orderCode: created.orderCode, amountCents: confirmed.data.estimateCents ?? 1, status: "approved" });
+  const paid = await call("POST", `/api/admin/orders/${orderId}/payment/sync`, { cookie: admin, json: {} });
+  step("banco: grava o pagamento no pedido (migration 0006, apply_order_payment)", paid.status === 200 && paid.data.payment?.status === "approved", JSON.stringify(paid.data).slice(0, 300));
   const grant = await call("PATCH", `/api/admin/users/${created.userId}`, { cookie: admin, json: { bonusPreviews: 2 } });
   step("painel: libera 2 prévias extras para a conta", grant.status === 200 && grant.data.previewsLimit === 5 && grant.data.previewsUsed === 3, JSON.stringify(grant.data));
   const after = await call("POST", "/api/previews", { cookie, json: { options } });
@@ -216,6 +223,12 @@ try {
   if (after.status === 201 && voucher.status === 201) {
     await call("PUT", `/api/previews/${after.data.id}/photo`, { cookie, body: jpeg });
     await call("POST", `/api/previews/${after.data.id}/start`, { cookie });
+    // a prévia só fica pronta quando alguém pergunta (como o navegador faz): espera antes do pedido
+    for (let i = 0; i < 10; i++) {
+      const state = await call("GET", `/api/previews/${after.data.id}`, { cookie });
+      if (state.data.status === "ready" || state.data.status === "failed") break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
     const free = await call("POST", "/api/orders", {
       cookie,
       json: {
@@ -232,6 +245,28 @@ try {
     step("voucher: o uso é contado e o pedido aparece no voucher", used.data.vouchers?.[0]?.uses === 1 && used.data.vouchers?.[0]?.redemptions?.[0]?.orderCode === created.voucherOrderCode, JSON.stringify(used.data).slice(0, 200));
     const check = await call("POST", "/api/vouchers/check", { cookie, json: { code: voucher.data.code } });
     step("voucher: usado, o carrinho avisa que acabou", check.status === 409, `status ${check.status} ${JSON.stringify(check.data)}`);
+    const usedTab = await call("GET", `/api/admin/vouchers?status=used&q=${voucher.data.code}`, { cookie: admin });
+    step("voucher: aparece na aba Usados (migration 0007, coluna used_up)", usedTab.status === 200 && usedTab.data.total === 1, JSON.stringify(usedTab.data).slice(0, 200));
+  }
+
+  // 7c. lote e entrega (migration 0007): gera 2 códigos, marca 1 como entregue e confere as abas
+  const batchLabel = `check-supabase ${Date.now()}`;
+  const batch = await call("POST", "/api/admin/vouchers/batch", { cookie: admin, json: { count: 2, label: batchLabel, expiresOn: "2099-12-31" } });
+  created.batchIds = (batch.data.vouchers ?? []).map((v: { id: string }) => v.id);
+  step("voucher: o dono gera um lote de 2 códigos de uso único (insert de várias linhas)", batch.status === 201 && created.batchIds.length === 2, JSON.stringify(batch.data).slice(0, 200));
+  if (created.batchIds.length === 2) {
+    const marked = await call("PATCH", `/api/admin/vouchers/${created.batchIds[0]}`, { cookie: admin, json: { delivered: true, deliveredTo: "Cliente do check" } });
+    step("voucher: marca como entregue, para quem (colunas delivered_to e delivered_at)", marked.status === 200 && !!marked.data.deliveredAt && marked.data.deliveredTo === "Cliente do check", JSON.stringify(marked.data).slice(0, 200));
+    const tabs = await call("GET", `/api/admin/vouchers?status=to_deliver&q=${encodeURIComponent(batchLabel)}`, { cookie: admin });
+    step(
+      "voucher: as abas do painel filtram e contam no banco (Para entregar 1, Entregues 1)",
+      tabs.status === 200 && tabs.data.total === 1 && tabs.data.counts?.to_deliver === 1 && tabs.data.counts?.delivered === 1 && tabs.data.counts?.all === 2,
+      JSON.stringify(tabs.data).slice(0, 300),
+    );
+    const byName = await call("GET", `/api/admin/vouchers?status=delivered&q=${encodeURIComponent("cliente do check")}`, { cookie: admin });
+    step("voucher: a busca acha pelo nome de quem recebeu (coluna search_text)", byName.data.total === 1, JSON.stringify(byName.data).slice(0, 200));
+    const exported = await call("GET", `/api/admin/vouchers/export?status=all&q=${encodeURIComponent(batchLabel)}`, { cookie: admin });
+    step("voucher: a lista inteira do lote sai para imprimir ou baixar", exported.status === 200 && exported.data.total === 2, JSON.stringify(exported.data).slice(0, 200));
   }
 
   // 8. arquivo 3D
@@ -263,6 +298,7 @@ try {
     // o pedido leva o registro de uso junto (cascata); depois o voucher pode ser apagado
     if (created.voucherOrderCode) await db.from("orders").delete().eq("code", created.voucherOrderCode);
     if (created.voucherId) await db.from("vouchers").delete().eq("id", created.voucherId);
+    if (created.batchIds.length) await db.from("vouchers").delete().in("id", created.batchIds);
     for (const previewId of created.previewIds) {
       const { data } = await db.from("previews").select("photo_path,image_path,stl_path,glb_path").eq("public_id", previewId).maybeSingle();
       for (const p of Object.values(data ?? {})) if (typeof p === "string") created.paths.push(p);

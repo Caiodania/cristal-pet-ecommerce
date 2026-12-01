@@ -46,7 +46,7 @@ const pet = (
     ? {
         src: `/images/esculturas/${id}.webp`,
         ...SCULPTURE,
-        alt: `Escultura 3D de ${name}, ${description}, em resina branca sobre uma base com o nome`,
+        alt: `Escultura 3D de ${name}, ${description}, na cor branca, sobre uma base com o nome`,
       }
     : undefined,
 });

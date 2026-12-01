@@ -152,6 +152,16 @@ server.listen(port, () => {
       `IA de imagem: ${process.env.IMAGE_PROVIDER ?? "mock"} · IA 3D: ${process.env.MODEL_PROVIDER ?? "mock"}` +
       (process.env.ADMIN_EMAILS ? "" : "  ·  ADMIN_EMAILS não definida: o painel fica desligado"),
   );
+  const payment =
+    process.env.PAYMENT_PROVIDER || (process.env.MERCADOPAGO_ACCESS_TOKEN ? "mercadopago" : "none");
+  console.log(
+    `Pagamento: ${payment}` +
+      (payment === "mercadopago"
+        ? process.env.MERCADOPAGO_TEST === "1"
+          ? " (credenciais de TESTE: ninguém é cobrado)"
+          : " (credenciais de PRODUÇÃO: cobra de verdade!)"
+        : ""),
+  );
   const modes = [process.env.STORE, process.env.FILES, process.env.AUTH_PROVIDER];
   const configured = modes.includes("supabase") || Boolean(process.env.SUPABASE_URL);
   if (configured && !modes.every((mode) => mode === "memory")) {

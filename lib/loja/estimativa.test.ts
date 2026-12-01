@@ -17,7 +17,7 @@ const priced: Catalog = {
     { id: "b", label: "B", description: "", priceDeltaCents: 1500 },
     { id: "c", label: "C", description: "", priceDeltaCents: null },
   ],
-  colors: [{ id: "x", label: "X", description: "", swatch: "#000000" }],
+  colors: [{ id: "x", label: "X", description: "", swatch: "#000000", finish: "fosco" }],
   voucherSize: { id: "mini", label: "Mini", cm: 5 },
   secondPieceDiscountPct: null,
   installments: null,

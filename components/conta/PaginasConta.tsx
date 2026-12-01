@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CreateButton } from "@/components/ui/CtaButtons";
 import { Alert, Loading } from "@/components/ui/Status";
+import { portraitsOnSale } from "@/content/quadros";
 import { site } from "@/content/site";
 import { ApiError } from "@/lib/loja/api";
 import { account, safeNext, useAccount } from "@/lib/loja/conta";
@@ -199,7 +200,7 @@ export function MinhaContaCorpo() {
     return (
       <LoginPrompt
         title="Entre para ver a sua conta"
-        text="Faça login ou crie uma conta grátis para gerar prévias de esculturas e quadros e acompanhar os seus pedidos."
+        text={`Faça login ou crie uma conta grátis para gerar prévias de ${portraitsOnSale ? "esculturas e quadros" : "esculturas"} e acompanhar os seus pedidos.`}
         onSuccess={() => router.refresh()}
       />
     );
@@ -224,7 +225,7 @@ export function MinhaContaCorpo() {
       </Card>
 
       <Card className="rounded-3xl">
-        <h2 className="font-display text-xl font-extrabold">Prévias de esculturas e quadros</h2>
+        <h2 className="font-display text-xl font-extrabold">{portraitsOnSale ? "Prévias de esculturas e quadros" : "Prévias de esculturas"}</h2>
         <p className="mt-1 text-ink-soft">
           Cada conta gera um número limitado de prévias grátis. Elas contam quando a prévia é gerada.
         </p>
@@ -241,7 +242,7 @@ export function MinhaContaCorpo() {
           ) : (
             <>
             <CreateButton size="md">Criar uma escultura</CreateButton>
-            <Button href="/quadros/personalizar" variant="secondary" size="md">Criar um quadro</Button>
+            {portraitsOnSale && <Button href="/quadros/personalizar" variant="secondary" size="md">Criar um quadro</Button>}
             </>
           )}
         </div>
@@ -255,7 +256,7 @@ export function MinhaContaCorpo() {
       {user.isAdmin && (
         <Card className="rounded-3xl border-gold/60">
           <h2 className="font-display text-xl font-extrabold">Painel do dono</h2>
-          <p className="mt-1 text-ink-soft">Pedidos, dados de envio, artes dos quadros e arquivos 3D das esculturas.</p>
+          <p className="mt-1 text-ink-soft">Pedidos, pagamentos, dados de envio, vouchers e arquivos 3D das esculturas.</p>
           <div className="mt-4">
             <Button href="/admin" size="md">
               Abrir o painel
@@ -266,7 +267,7 @@ export function MinhaContaCorpo() {
 
       <Card className="rounded-3xl">
         <h2 className="font-display text-xl font-extrabold">Pedidos</h2>
-        <p className="mt-1 text-ink-soft">Acompanhe o andamento das suas esculturas e dos seus quadros em qualquer aparelho.</p>
+        <p className="mt-1 text-ink-soft">Acompanhe o andamento {portraitsOnSale ? "das suas esculturas e dos seus quadros" : "das suas esculturas"} em qualquer aparelho.</p>
         <div className="mt-4">
           <Button href="/meus-pedidos" variant="secondary" size="md">
             Ver meus pedidos

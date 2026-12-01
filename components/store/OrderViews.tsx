@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { portraitsOnSale } from "@/content/quadros";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -12,20 +13,21 @@ import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { useAccount } from "@/lib/loja/conta";
 import { useOrderHistory, type OrderRef } from "@/lib/loja/carrinho";
 import { formatCents, formatInstallments } from "@/lib/loja/estimativa";
-import { orderSupportUrl } from "@/lib/loja/pedido-whatsapp";
-import type { MyOrderDto, OrderDto } from "@/lib/loja/tipos";
+import { orderMessage, orderSupportUrl, whatsappUrl } from "@/lib/loja/pedido-whatsapp";
+import { PAYMENT_STATUS_LABEL, paymentMethodLabel, type MyOrderDto, type OrderDto } from "@/lib/loja/tipos";
+import { PayButton } from "./PayButton";
 
 type Loaded = { state: "loading" } | { state: "ok"; order: OrderDto } | { state: "error"; message: string; notFound: boolean };
 
-function useOrder(code: string | null, token: string | null): Loaded {
+/** `sync`: confere o pagamento no Mercado Pago antes (o cliente acabou de voltar de lá). */
+function useOrder(code: string | null, token: string | null, sync = false): Loaded {
   const [loaded, setLoaded] = useState<Loaded & { key?: string }>({ state: "loading" });
   const key = code && token ? `${code}:${token}` : undefined;
 
   useEffect(() => {
     if (!code || !token) return;
     let active = true;
-    api
-      .getOrder(code, token)
+    (sync ? api.syncPayment(code, token) : api.getOrder(code, token))
       .then((order) => active && setLoaded({ state: "ok", order, key }))
       .catch(
         (error) =>
@@ -40,24 +42,126 @@ function useOrder(code: string | null, token: string | null): Loaded {
     return () => {
       active = false;
     };
-  }, [code, token, key]);
+  }, [code, token, key, sync]);
 
   if (!key) return { state: "error", message: "Link do pedido incompleto. Use o link que enviamos ou o de Meus pedidos.", notFound: true };
   // evita mostrar o pedido anterior enquanto o novo carrega
   return loaded.key === key || loaded.state === "loading" ? loaded : { state: "loading" };
 }
 
+// ───────── Pagamento (no pedido) ─────────
+
+const brlTime = (iso: string) => formatDateTime(iso);
+
+function PaymentPanel({
+  order,
+  token,
+  refreshing,
+  onRefresh,
+}: {
+  order: OrderDto;
+  token: string;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const p = order.payment;
+  if (!p && !order.canPay) return null;
+  const method = paymentMethodLabel(p?.method);
+  const refresh = (
+    <Button variant="secondary" size="md" onClick={onRefresh} disabled={refreshing}>
+      {refreshing ? "Conferindo…" : "Já paguei: atualizar"}
+    </Button>
+  );
+
+  let body: React.ReactNode;
+  if (p?.status === "approved") {
+    const trackUrl = `${window.location.origin}/pedido?c=${order.code}&t=${token}`;
+    const message = orderMessage({
+      code: order.code,
+      items: order.items,
+      estimateCents: order.estimateCents,
+      trackUrl,
+      discountCents: order.discountCents,
+      voucherCode: order.voucherCode,
+      paid: { cents: p.paidCents ?? order.estimateCents ?? 0, method: p.method },
+    });
+    body = (
+      <>
+        <p className="rounded-soft bg-pearl p-3">
+          <strong>Pagamento aprovado.</strong> {formatCents(p.paidCents ?? null)}
+          {method ? ` no ${method}` : ""}
+          {p.installments && p.installments > 1 ? ` em ${p.installments}x` : ""}
+          {p.paidAt ? `, em ${brlTime(p.paidAt)}` : ""}.
+        </p>
+        <Button href={whatsappUrl(message)} size="md">
+          Combinar a entrega no WhatsApp
+        </Button>
+      </>
+    );
+  } else if (p?.status === "in_process") {
+    body = (
+      <>
+        <p>O Mercado Pago está analisando o pagamento. Assim que ele aprovar, o pedido é confirmado aqui.</p>
+        {refresh}
+      </>
+    );
+  } else if (p?.status === "pending") {
+    body = (
+      <>
+        <p>Aguardando o pagamento. Se você gerou um Pix, pague pelo app do banco: a confirmação aparece aqui em instantes.</p>
+        {refresh}
+        {order.canPay && <PayButton code={order.code} token={token} label="Pagar de outra forma" size="md" />}
+      </>
+    );
+  } else if (p?.status === "rejected" || p?.status === "cancelled") {
+    body = (
+      <>
+        <Alert>O pagamento não foi aprovado. Tente de novo, com outro cartão ou com Pix.</Alert>
+        {order.canPay && <PayButton code={order.code} token={token} label="Tentar de novo" size="md" />}
+      </>
+    );
+  } else if (p?.status === "refunded" || p?.status === "charged_back") {
+    body = <p>{p.status === "refunded" ? "O pagamento foi devolvido." : "O pagamento foi contestado no cartão."} Qualquer dúvida, fale com a gente.</p>;
+  } else {
+    body = (
+      <>
+        <p>Falta pagar {formatCents(order.estimateCents)}.</p>
+        <PayButton code={order.code} token={token} size="md" />
+        {refresh}
+      </>
+    );
+  }
+
+  return (
+    <div className="grid gap-3">
+      <h2 className="font-display text-xl font-extrabold">
+        Pagamento{p ? <span className="sr-only">: {PAYMENT_STATUS_LABEL[p.status]}</span> : null}
+      </h2>
+      {body}
+    </div>
+  );
+}
+
 // ───────── /pedido?c=…&t=… ─────────
+
+/** Quantas vezes a página confere sozinha o pagamento na volta do Mercado Pago (a cada 5 s). */
+const AUTO_CHECKS = 6;
 
 export function OrderView() {
   const params = useSearchParams();
   const code = params.get("c");
   const token = params.get("t");
-  const loaded = useOrder(code, token);
+  // voltou do Mercado Pago: confere o pagamento já (o aviso dele pode ainda não ter chegado)
+  const [returning] = useState(() => params.get("pagamento") === "retorno");
+  const loaded = useOrder(code, token, returning);
   const history = useOrderHistory();
+  const [fresh, setFresh] = useState<OrderDto>();
+  const [checks, setChecks] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   // abriu o link em outro aparelho: guarda no histórico daqui
-  const order = loaded.state === "ok" ? loaded.order : undefined;
+  const loadedOrder = loaded.state === "ok" ? loaded.order : undefined;
+  const order = fresh && fresh.code === loadedOrder?.code ? fresh : loadedOrder;
   const { add } = history;
   const known = history.orders.some((o) => o.code === order?.code);
   useEffect(() => {
@@ -65,6 +169,40 @@ export function OrderView() {
       add({ code: order.code, token, createdAt: order.createdAt, itemCount: order.items.length });
     }
   }, [order, token, known, add]);
+
+  // tira da barra de endereço o que o Mercado Pago acrescentou (fica só o link do pedido)
+  useEffect(() => {
+    if (returning && code && token) {
+      window.history.replaceState(null, "", `/pedido?c=${encodeURIComponent(code)}&t=${encodeURIComponent(token)}`);
+    }
+  }, [returning, code, token]);
+
+  // na volta do Mercado Pago, um Pix ou cartão pode levar alguns segundos para aparecer
+  const status = order?.payment?.status;
+  const waiting = returning && !!order && (status === "pending" || status === "in_process" || (!status && order.canPay));
+  useEffect(() => {
+    if (!waiting || checks >= AUTO_CHECKS || !code || !token) return;
+    const timer = setTimeout(() => {
+      api
+        .syncPayment(code, token)
+        .then(setFresh)
+        .catch(() => {})
+        .finally(() => setChecks((n) => n + 1));
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [waiting, checks, code, token]);
+
+  async function refresh() {
+    if (!code || !token) return;
+    setRefreshing(true);
+    try {
+      setFresh(await api.syncPayment(code, token));
+    } catch {
+      /* continua o que já está na tela */
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   if (loaded.state === "loading") return <Loading>Carregando o pedido…</Loading>;
   if (loaded.state === "error") {
@@ -79,7 +217,8 @@ export function OrderView() {
     );
   }
 
-  const o = loaded.order;
+  const o = order ?? loaded.order;
+  const paidOnline = o.payment?.status === "approved";
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start">
       <div className="grid gap-6">
@@ -131,7 +270,11 @@ export function OrderView() {
         <p className="-mt-4 text-sm text-ink-soft">
           {o.estimateCents === 0
             ? "Pedido de presente com o voucher. Se for para entregar, o frete é combinado com você no WhatsApp."
-            : formatInstallments(o.estimateCents)
+            : paidOnline
+              ? "Pago pelo Mercado Pago. Se for entrega, o frete é combinado com você no WhatsApp."
+              : o.canPay || o.payment
+                ? `Pague pelo Mercado Pago: à vista no Pix${formatInstallments(o.estimateCents) ? ` ou ${formatInstallments(o.estimateCents)} no cartão` : " ou no cartão"}. Se for entrega, o frete é combinado com você no WhatsApp.`
+                : formatInstallments(o.estimateCents)
               ? `À vista ou ${formatInstallments(o.estimateCents)}. O frete e a forma de pagamento são combinados com você no WhatsApp.`
               : "O valor final é combinado com você no WhatsApp."}
         </p>
@@ -142,6 +285,7 @@ export function OrderView() {
           <p className="text-sm text-ink-soft">Pedido</p>
           <p className="font-display text-3xl font-extrabold text-pink-deep">{o.code}</p>
         </div>
+        {token && <PaymentPanel order={o} token={token} refreshing={refreshing} onRefresh={() => void refresh()} />}
         <div>
           <h2 className="mb-3 font-display text-xl font-extrabold">Andamento</h2>
           <Timeline events={o.timeline} audience="customer" />
@@ -192,6 +336,9 @@ function AccountOrderRow({ order }: { order: MyOrderDto }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge status={order.status} audience="customer" />
+        {order.paymentStatus && order.paymentStatus !== "approved" && (
+          <span className="text-sm font-semibold text-ink-soft">{PAYMENT_STATUS_LABEL[order.paymentStatus]}</span>
+        )}
         <Button href={`/pedido?c=${order.code}&t=${order.token}`} size="sm" variant="secondary">
           Ver o pedido<span className="sr-only"> {order.code}</span>
         </Button>
@@ -276,7 +423,7 @@ export function MyOrders() {
           <p className="text-ink-soft">Os pedidos que você enviar ficam aqui, na sua conta.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button href="/personalizar">Criar escultura</Button>
-            <Button href="/quadros/personalizar" variant="secondary">Criar meu quadro</Button>
+            {portraitsOnSale && <Button href="/quadros/personalizar" variant="secondary">Criar meu quadro</Button>}
           </div>
         </div>
       )}

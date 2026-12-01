@@ -7,7 +7,7 @@
 // docs/backend.md ("Primeira ligação com o Supabase") antes de abrir a loja.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { ORDER_STATUSES, type ItemConfig, type OrderStatus } from "../../lib/loja/tipos";
+import { ORDER_STATUSES, VOUCHER_FILTERS, type ItemConfig, type OrderStatus, type VoucherFilter } from "../../lib/loja/tipos";
 import { HttpError } from "../http";
 import {
   QuotaExceededError,
@@ -15,12 +15,14 @@ import {
   voucherError,
   type NewOrder,
   type NewPreview,
+  type NewVoucher,
   type OrderListFilter,
   type OrderRecord,
   type PreviewRecord,
   type ProfileRecord,
   type SessionRecord,
   type Store,
+  type VoucherListFilter,
   type VoucherRecord,
 } from "./types";
 
@@ -128,6 +130,15 @@ function toOrder(r: Row): OrderRecord {
     discountCents: (r.discount_cents as number) ?? 0,
     voucherId: opt(r.voucher_id),
     voucherCode: opt(r.voucher_code),
+    // pagamento (0006); antes da migration as colunas não existem e tudo fica vazio
+    paymentProvider: opt(r.payment_provider),
+    paymentId: opt(r.payment_id),
+    paymentStatus: opt(r.payment_status),
+    paymentStatusDetail: opt(r.payment_status_detail),
+    paymentMethod: opt(r.payment_method),
+    paymentInstallments: opt(r.payment_installments),
+    paidCents: opt(r.paid_cents),
+    paidAt: opt(r.paid_at),
     consentAt: r.consent_at as string,
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
@@ -147,9 +158,43 @@ function toVoucher(r: Row): VoucherRecord {
     uses: r.uses as number,
     expiresAt: opt(r.expires_at),
     active: r.active as boolean,
+    deliveredTo: opt(r.delivered_to),
+    deliveredAt: opt(r.delivered_at),
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
   };
+}
+
+/**
+ * O pedaço do query builder do supabase-js que os filtros de voucher usam (o tipo
+ * dele é fundo demais para o TypeScript seguir num genérico).
+ */
+type Filterable = {
+  eq(column: string, value: unknown): Filterable;
+  or(filters: string): Filterable;
+  is(column: string, value: null): Filterable;
+  not(column: string, operator: string, value: unknown): Filterable;
+  gt(column: string, value: unknown): Filterable;
+  ilike(column: string, pattern: string): Filterable;
+};
+
+/**
+ * As listas do painel em filtros do PostgREST (a mesma regra de matchesVoucherFilter).
+ * used_up e search_text são colunas calculadas pelo banco (migration 0007).
+ */
+function voucherQuery<Q>(query: Q, { q, status, now }: VoucherListFilter): Q {
+  // a data entre aspas: ":" e "." são reservados no filtro .or do PostgREST
+  const notExpired = `expires_at.is.null,expires_at.gte."${now}"`;
+  let out = query as unknown as Filterable;
+  if (status === "to_deliver" || status === "delivered") {
+    out = out.eq("active", true).eq("used_up", false).or(notExpired);
+    out = status === "to_deliver" ? out.is("delivered_at", null) : out.not("delivered_at", "is", null);
+  } else if (status === "used") out = out.gt("uses", 0);
+  else if (status === "inactive") out = out.or(`active.eq.false,expires_at.lt."${now}"`);
+  // só letras, números, espaço e hífen (o resto não aparece em código, motivo nem nome)
+  const needle = q?.replace(/[^\p{L}\p{N} -]/gu, "").trim().toLowerCase();
+  if (needle) out = out.ilike("search_text", `%${needle}%`);
+  return out as unknown as Q;
 }
 
 export function createSupabaseStore(url: string, serviceKey: string): Store {
@@ -160,6 +205,26 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
   const fail = (what: string, error: { message: string; code?: string }) => {
     console.error(`[supabase] ${what}:`, error);
     throw new Error(`Falha no banco (${what}).`);
+  };
+
+  /** Lote (ou um só) num insert só: o banco grava tudo ou nada (código repetido → nenhum). */
+  const createVouchers = async (inputs: NewVoucher[]): Promise<VoucherRecord[]> => {
+    const { data, error } = await db
+      .from("vouchers")
+      .insert(
+        inputs.map((input) => ({
+          code: input.code,
+          label: input.label ?? null,
+          max_uses: input.maxUses,
+          expires_at: input.expiresAt ?? null,
+        })),
+      )
+      .select();
+    if (error) {
+      if (error.code === "23505") throw new HttpError(409, "voucher_exists", "Já existe um voucher com esse código.");
+      fail("criar voucher", error);
+    }
+    return (data as Row[]).map(toVoucher);
   };
 
   const fetchOrder = async (column: "id" | "code", value: string) => {
@@ -518,6 +583,28 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
       return order;
     },
 
+    async updateOrderPayment(id, payment, opts = {}) {
+      const { data, error } = await db.rpc("apply_order_payment", {
+        p_order_id: id,
+        p_payment: {
+          provider: payment.paymentProvider,
+          id: payment.paymentId,
+          status: payment.paymentStatus,
+          status_detail: payment.paymentStatusDetail ?? null,
+          method: payment.paymentMethod ?? null,
+          installments: payment.paymentInstallments ?? null,
+          paid_cents: payment.paidCents,
+          paid_at: payment.paidAt ?? null,
+        },
+        p_confirm_note: opts.confirmNote ?? null,
+        p_event: opts.event ? { status: opts.event.status, note: opts.event.note ?? null } : null,
+      });
+      if (error) fail("gravar pagamento (rodou a migration 0006?)", error);
+      const order = await fetchOrder("id", id);
+      if (!order) throw new Error(`pedido não existe: ${id}`);
+      return { order, confirmed: data === true };
+    },
+
     async findOrderIdByPreview(previewId) {
       const { data, error } = await db
         .from("order_items")
@@ -531,22 +618,10 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
     // ───────── Vouchers ─────────
 
     async createVoucher(input) {
-      const { data, error } = await db
-        .from("vouchers")
-        .insert({
-          code: input.code,
-          label: input.label ?? null,
-          max_uses: input.maxUses,
-          expires_at: input.expiresAt ?? null,
-        })
-        .select()
-        .single();
-      if (error) {
-        if (error.code === "23505") throw new HttpError(409, "voucher_exists", "Já existe um voucher com esse código.");
-        fail("criar voucher", error);
-      }
-      return toVoucher(data as Row);
+      return (await createVouchers([input]))[0];
     },
+
+    createVouchers,
 
     async getVoucherByCode(code) {
       const { data, error } = await db.from("vouchers").select("*").eq("code", code).maybeSingle();
@@ -560,18 +635,28 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
       return data ? toVoucher(data as Row) : null;
     },
 
-    async listVouchers({ q, limit, offset }) {
-      let query = db
-        .from("vouchers")
-        .select("*", { count: "exact" })
+    async listVouchers({ limit, offset, ...filter }) {
+      const { data, count, error } = await voucherQuery(db.from("vouchers").select("*", { count: "exact" }), filter)
+        // mais novo primeiro; no mesmo lote (mesmo instante), na ordem do código
         .order("created_at", { ascending: false })
+        .order("code", { ascending: true })
         .range(offset, offset + limit - 1);
-      // só letras, números, espaço e hífen (evita quebrar o filtro .or)
-      const needle = q?.replace(/[^\p{L}\p{N} -]/gu, "").trim();
-      if (needle) query = query.or(`code.ilike.%${needle}%,label.ilike.%${needle}%`);
-      const { data, count, error } = await query;
       if (error) fail("listar vouchers", error);
       return { rows: (data as Row[]).map(toVoucher), total: count ?? 0 };
+    },
+
+    async countVouchers(filter) {
+      const counts = await Promise.all(
+        VOUCHER_FILTERS.map(async (status) => {
+          const { count, error } = await voucherQuery(
+            db.from("vouchers").select("id", { count: "exact", head: true }),
+            { ...filter, status },
+          );
+          if (error) fail("contar vouchers", error);
+          return [status, count ?? 0] as const;
+        }),
+      );
+      return Object.fromEntries(counts) as Record<VoucherFilter, number>;
     },
 
     async updateVoucher(id, patch) {
@@ -580,6 +665,8 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
       if (patch.label !== undefined) row.label = patch.label;
       if (patch.maxUses !== undefined) row.max_uses = patch.maxUses;
       if (patch.expiresAt !== undefined) row.expires_at = patch.expiresAt;
+      if (patch.deliveredTo !== undefined) row.delivered_to = patch.deliveredTo;
+      if (patch.deliveredAt !== undefined) row.delivered_at = patch.deliveredAt;
       const { data, error } = await db.from("vouchers").update(row).eq("id", id).select().maybeSingle();
       if (error) fail("atualizar voucher", error);
       if (!data) throw new HttpError(404, "not_found", "Voucher não encontrado.");

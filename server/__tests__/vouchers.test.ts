@@ -117,7 +117,7 @@ describe("vouchers: no pedido", () => {
   });
 
   it("o voucher é UMA escultura do carrinho, escolhida pelo cliente; as outras seguem no preço delas", async () => {
-    const { ctx } = makeCtx();
+    const { ctx } = makeCtx({ QUADROS_ENABLED: "1" }) // quadros à venda (fase 2);
     const { code } = await newVoucher(ctx, { maxUses: 10 });
     const ip = netOf();
     const big = await readyPreview(ctx, { as: "ana@exemplo.com", ip, options: sculpture("grande") });
@@ -212,7 +212,7 @@ describe("vouchers: no pedido", () => {
   });
 
   it("o presente é uma escultura: carrinho só com quadro é recusado", async () => {
-    const { ctx } = makeCtx();
+    const { ctx } = makeCtx({ QUADROS_ENABLED: "1" });
     const { code } = await newVoucher(ctx);
     const ip = netOf();
     const portrait = await readyPreview(ctx, {
@@ -227,6 +227,21 @@ describe("vouchers: no pedido", () => {
 
   it("poucas tentativas por conta no carrinho (ninguém descobre códigos tentando)", async () => {
     const { ctx } = makeCtx();
+    let last = 0;
+    for (let i = 0; i < 11; i++) {
+      last = (await call(ctx, "POST", "/api/vouchers/check", { as: "ana@exemplo.com", json: { code: `TESTE-${i}0` } })).status;
+    }
+    assert.equal(last, 429);
+  });
+
+  it("conferir um voucher que vale não gasta tentativa (o carrinho confere sozinho a cada visita)", async () => {
+    const { ctx } = makeCtx();
+    const { code } = await newVoucher(ctx);
+    for (let i = 0; i < 25; i++) {
+      const res = await call(ctx, "POST", "/api/vouchers/check", { as: "ana@exemplo.com", json: { code } });
+      assert.equal(res.status, 200, `visita ${i + 1}: ${JSON.stringify(res.body)}`);
+    }
+    // e as que falham continuam contando depois disso
     let last = 0;
     for (let i = 0; i < 11; i++) {
       last = (await call(ctx, "POST", "/api/vouchers/check", { as: "ana@exemplo.com", json: { code: `TESTE-${i}0` } })).status;
@@ -276,5 +291,98 @@ describe("promoção da 2ª escultura", () => {
     assert.deepEqual(res.body.order.items.map((i: { sizeId: string }) => i.sizeId), ["grande", "media", "mini"]);
     assert.equal(res.body.order.discountCents, 2400);
     assert.equal(res.body.order.estimateCents, 29900 + 24000 - 2400);
+  });
+});
+
+describe("vouchers: lote e entrega (o repertório do dono)", () => {
+  type V = { id: string; code: string; label?: string; maxUses: number; deliveredTo?: string; deliveredAt?: string; status: string };
+  const codesOf = (list: { vouchers: V[] }) => list.vouchers.map((v) => v.code);
+
+  it("gera um lote de códigos de uso único, todos diferentes, com o motivo e a validade", async () => {
+    const { ctx } = makeCtx();
+    const cookie = await adminCookie(ctx);
+    const res = await call(ctx, "POST", "/api/admin/vouchers/batch", {
+      cookie,
+      json: { count: 30, label: "Natal 2026", expiresOn: "2027-01-31" },
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const batch = res.body.vouchers as V[];
+    assert.equal(batch.length, 30);
+    assert.equal(new Set(batch.map((v) => v.code)).size, 30);
+    for (const v of batch) {
+      assert.match(v.code, /^AUMOR-[A-HJ-NP-Z2-9]{8}$/);
+      assert.deepEqual([v.label, v.maxUses, v.status], ["Natal 2026", 1, "active"]);
+    }
+    // sem motivo: o lote leva a data (para achar depois)
+    const unnamed = await call(ctx, "POST", "/api/admin/vouchers/batch", { cookie, json: { count: 2 } });
+    assert.equal(unnamed.body.vouchers[0].label, "Lote de 13/10/2026");
+
+    for (const json of [{ count: 0 }, { count: 101 }, { count: 2.5 }, { count: 3, expiresOn: "2020-01-01" }]) {
+      const bad = await call(ctx, "POST", "/api/admin/vouchers/batch", { cookie, json });
+      assert.equal(bad.status, 400, JSON.stringify(json));
+    }
+    // só o dono
+    assert.equal((await call(ctx, "POST", "/api/admin/vouchers/batch", { as: "ana@exemplo.com", json: { count: 1 } })).status, 404);
+    assert.equal((await call(ctx, "GET", "/api/admin/vouchers/export", { as: "ana@exemplo.com" })).status, 404);
+
+    // a busca pelo motivo traz o lote inteiro, pronto para copiar ou imprimir
+    const exported = await call(ctx, "GET", "/api/admin/vouchers/export?q=natal&status=to_deliver", { cookie });
+    assert.equal(exported.body.total, 30);
+    assert.deepEqual(codesOf(exported.body).sort(), batch.map((v) => v.code).sort());
+  });
+
+  it("marca como entregue (para quem), separa as listas e desfaz", async () => {
+    const { ctx } = makeCtx();
+    const cookie = await adminCookie(ctx);
+    const batch = (await call(ctx, "POST", "/api/admin/vouchers/batch", { cookie, json: { count: 3, label: "Clientes fiéis" } })).body
+      .vouchers as V[];
+    const [a, b] = batch;
+
+    const given = await call(ctx, "PATCH", `/api/admin/vouchers/${a.id}`, { cookie, json: { delivered: true, deliveredTo: "Maria (Thor)" } });
+    assert.equal(given.status, 200);
+    assert.equal(given.body.deliveredTo, "Maria (Thor)");
+    assert.ok(given.body.deliveredAt);
+    // trocar só o nome não muda a data da entrega
+    const renamed = await call(ctx, "PATCH", `/api/admin/vouchers/${a.id}`, { cookie, json: { delivered: true, deliveredTo: "Maria Souza" } });
+    assert.equal(renamed.body.deliveredAt, given.body.deliveredAt);
+
+    const list = async (status: string, q = "") =>
+      (await call(ctx, "GET", `/api/admin/vouchers?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ""}`, { cookie })).body;
+    let page = await list("to_deliver");
+    assert.equal(page.total, 2);
+    assert.deepEqual(page.counts, { to_deliver: 2, delivered: 1, used: 0, inactive: 0, all: 3 });
+    assert.deepEqual(codesOf(await list("delivered")), [a.code]);
+    // a busca também acha pelo nome de quem recebeu
+    assert.deepEqual(codesOf(await list("all", "souza")), [a.code]);
+
+    // o cliente usa o código entregue: sai de "Entregues" e vai para "Usados"
+    const preview = await readyPreview(ctx, { as: "maria@exemplo.com", ip: netOf(), options: sculpture("grande") });
+    const used = await order(ctx, "maria@exemplo.com", [preview], a.code);
+    assert.equal(used.status, 201, JSON.stringify(used.body));
+    page = await list("used");
+    assert.deepEqual(codesOf(page), [a.code]);
+    assert.deepEqual(page.counts, { to_deliver: 2, delivered: 0, used: 1, inactive: 0, all: 3 });
+
+    // desativado ou vencido sai de "Para entregar"
+    await call(ctx, "PATCH", `/api/admin/vouchers/${b.id}`, { cookie, json: { active: false } });
+    page = await list("to_deliver");
+    assert.deepEqual(codesOf(page), [batch[2].code]);
+    assert.deepEqual(codesOf(await list("inactive")), [b.code]);
+
+    // desfazer a entrega volta o código para "Para entregar"
+    await call(ctx, "PATCH", `/api/admin/vouchers/${batch[2].id}`, { cookie, json: { delivered: true } });
+    assert.equal((await list("to_deliver")).total, 0);
+    const undone = await call(ctx, "PATCH", `/api/admin/vouchers/${batch[2].id}`, { cookie, json: { delivered: false } });
+    assert.equal(undone.body.deliveredAt, undefined);
+    assert.equal(undone.body.deliveredTo, undefined);
+    assert.deepEqual(codesOf(await list("to_deliver")), [batch[2].code]);
+  });
+
+  it("filtro desconhecido mostra todos", async () => {
+    const { ctx } = makeCtx();
+    const cookie = await adminCookie(ctx);
+    await newVoucher(ctx);
+    const res = await call(ctx, "GET", "/api/admin/vouchers?status=qualquer", { cookie });
+    assert.equal(res.body.total, 1);
   });
 });

@@ -17,8 +17,10 @@ import {
   DELIVERY_LABEL,
   ORDER_STATUS_LABEL,
   ORDER_TRANSITIONS,
+  PAYMENT_STATUS_LABEL,
   formatAddress,
   formatPhone,
+  paymentMethodLabel,
   type AdminOrderDto,
   type AdminOrderItemDto,
   type ModelDto,
@@ -295,6 +297,78 @@ function PortraitProductionPanel({ code, item, demo }: { code: string; item: Adm
 }
 
 // ───────── Envio ─────────
+
+/** Pagamento pelo site (Mercado Pago): o que o servidor conferiu lá, e o botão para conferir de novo. */
+function PaymentCard({
+  order,
+  enabled,
+  onOrder,
+}: {
+  order: AdminOrderDto;
+  /** O pagamento pelo site está ligado na loja. */
+  enabled: boolean;
+  onOrder: (order: AdminOrderDto) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const p = order.payment;
+  if (!p && !enabled) return null;
+
+  async function check() {
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const updated = await api.admin.syncPayment(order.id);
+      onOrder(updated);
+      setMessage(updated.payment ? "Conferido no Mercado Pago." : "Nenhum pagamento deste pedido no Mercado Pago.");
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : "Não foi possível conferir agora.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const method = paymentMethodLabel(p?.method);
+  const differs = p?.status === "approved" && p.paidCents !== undefined && p.paidCents !== order.estimateCents;
+  return (
+    <Card className="grid gap-3">
+      <h2 className="font-display text-xl font-extrabold">Pagamento</h2>
+      {p ? (
+        <div className="grid gap-1">
+          <p className={p.status === "approved" ? "font-bold text-navy" : "font-bold"}>
+            {p.status === "approved" ? "✓ " : ""}
+            {PAYMENT_STATUS_LABEL[p.status]}
+          </p>
+          <p className="text-sm">
+            {formatCents(p.paidCents ?? null)}
+            {method ? ` · ${method}` : ""}
+            {p.installments && p.installments > 1 ? ` em ${p.installments}x` : ""}
+            {p.paidAt ? ` · ${formatDateTime(p.paidAt)}` : ""}
+          </p>
+          {order.paymentId && <p className="text-sm text-ink-soft">Mercado Pago nº {order.paymentId}</p>}
+          {differs && (
+            <Alert>
+              O valor pago ({formatCents(p.paidCents ?? null)}) é diferente do total do pedido ({formatCents(order.estimateCents)}).
+              Confira antes de confirmar.
+            </Alert>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-ink-soft">
+          {order.estimateCents ? "Ainda sem pagamento pelo site." : "Sem valor para pagar pelo site (combine pelo WhatsApp)."}
+        </p>
+      )}
+      {enabled && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="sm" variant="secondary" onClick={() => void check()} disabled={busy}>
+            {busy ? "Conferindo…" : "Conferir no Mercado Pago"}
+          </Button>
+          {message && <span role="status" className="text-sm font-semibold text-navy">{message}</span>}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 function ShippingCard({ order }: { order: AdminOrderDto }) {
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
@@ -647,6 +721,7 @@ export function OrderDetail() {
               </ul>
 
               <div className="grid gap-6">
+                <PaymentCard order={order} enabled={!!config?.payments} onOrder={setOrder} />
                 <ShippingCard order={order} />
 
                 <Card className="grid gap-3">

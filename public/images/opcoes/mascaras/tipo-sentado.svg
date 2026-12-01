@@ -2,7 +2,8 @@
   <!-- Aligned to tipo-sentado.webp, including its 51 px lateral padding.
        Sculpture and pedestal only; the triangular opening between the legs
        stays transparent, as do the table, reflection and cast shadow. -->
-  <path fill="#fff" fill-rule="evenodd" d="
+  <!-- O traço alarga a máscara 1,2 px: cobre a borda da cor original da foto. -->
+  <path fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" fill-rule="evenodd" d="
     M 301.5 129.2
     C 312.8 128.5 324.5 130.5 335.6 135.2
     C 339.7 137.0 343.0 140.6 347.3 142.3

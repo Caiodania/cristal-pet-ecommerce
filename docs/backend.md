@@ -53,6 +53,7 @@ A lista completa, com comentários, está em [`.env.example`](../.env.example). 
 | `MODEL_AUTO` | `never` (só pelo painel), `order` (ao receber o pedido) ou `confirmed` (ao confirmar) |
 | `PREVIEWS_PER_DAY_PER_IP`, `PREVIEW_DAILY_BUDGET_CENTS` | limite por rede por dia e **teto de gasto com IA por dia**. Defina o teto antes de ligar uma IA paga |
 | `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY` | captcha gratuito da Cloudflare, no cadastro e na recuperação de senha (recomendado em produção) |
+| `MERCADOPAGO_ACCESS_TOKEN` (e `MERCADOPAGO_TEST_ACCESS_TOKEN`, `MERCADOPAGO_TEST`, `MERCADOPAGO_WEBHOOK_SECRET`) | pagamento pelo site (Pix e cartão). Com o token, liga sozinho; veja [`mercado-pago.md`](mercado-pago.md). `PAYMENT_PROVIDER=none` desliga, `mock` simula |
 
 ## Ligar o Supabase
 
@@ -62,7 +63,7 @@ A lista completa, com comentários, está em [`.env.example`](../.env.example). 
 2. **SQL Editor** → cole **na ordem** e rode (Run) cada arquivo:
    1. [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql): tabelas de prévias e pedidos, funções, RLS (sem políticas) e o bucket privado `cristal-pet`;
    2. [`supabase/migrations/0002_contas.sql`](../supabase/migrations/0002_contas.sql): contas (`profiles`, criada sozinha para cada usuário novo do Auth por um gatilho), sessões, a função `reserve_preview` (cota de prévias) e a ligação de prévias e pedidos à conta;
-   (depois, na ordem: `0003_envio.sql`, `0004_quadros.sql` e `0005_vouchers.sql`: vouchers e o uso deles na mesma transação do pedido; veja [`vouchers-e-promocao.md`](vouchers-e-promocao.md));
+   (depois, na ordem: `0003_envio.sql`, `0004_quadros.sql`, `0005_vouchers.sql` (vouchers e o uso deles na mesma transação do pedido), `0006_pagamentos.sql` (Mercado Pago) e `0007_vouchers_entrega.sql` (vouchers em lote e quem recebeu); veja [`vouchers-e-promocao.md`](vouchers-e-promocao.md) e [`mercado-pago.md`](mercado-pago.md));
    3. [`supabase/migrations/0003_envio.sql`](../supabase/migrations/0003_envio.sql): forma de receber (`entrega` ou `retirada`) e endereço de entrega no pedido (`delivery_method`, `shipping_address`), e a função `create_order` atualizada para gravá-los. **Quem já rodou a 0001 e a 0002 só precisa rodar esta.**
 3. **Project Settings > API**: copie a URL (`SUPABASE_URL`), a chave **anon** (`SUPABASE_ANON_KEY`) e a chave **service_role** (`SUPABASE_SERVICE_KEY`). A service_role é um segredo: só no servidor, nunca em `NEXT_PUBLIC_`.
 4. Configure o **login** (próxima seção, "Contas e login").
@@ -182,8 +183,8 @@ Cada IA é um **adaptador**: um arquivo em `server/providers/` que implementa um
 A IA de imagem recebe **a foto do cliente** e o que mandamos junto. Quatro alavancas, da mais forte à mais fraca (tudo em [`server/providers/prompts.ts`](../server/providers/prompts.ts)):
 
 1. **Imagem de referência de estilo.** A escultura da Mel (`public/images/esculturas/mel.webp`) vai como **segunda imagem**, e o prompt diz "só o estilo, não copie o cão". É o que mais uniformiza acabamento, base, luz e enquadramento. Configurável em `STYLE_REFERENCE_FILES` (lista de caminhos; `none` desliga). Na Netlify o arquivo precisa estar em `included_files` ([`netlify.toml`](../netlify.toml), já configurado para a Mel).
-2. **Bloco de estilo fixo.** Resina fosca de acabamento "porcelana", base octogonal baixa, cena de interior desfocada, luz natural, quadro 4:5.
-3. **Uma frase por escolha do cliente.** Cada **pose** (`PROMPT_POSES`) e cada **cor** (`PROMPT_COLORS`) do catálogo tem a sua frase. Opção nova no catálogo = uma linha nova ali; um teste (`server/__tests__/prompts.test.ts`) falha se faltar, e sem a linha o sistema cai no nome da opção em vez de quebrar. Tamanho não entra: ele só muda a escala da peça impressa.
+2. **Bloco de estilo fixo.** Peça de uma cor só, superfície lisa, base octogonal baixa, cena de interior desfocada, luz natural, quadro 4:5.
+3. **Uma frase por escolha do cliente.** Cada **pose** (`PROMPT_POSES`) e cada **cor** (`PROMPT_COLORS`) do catálogo tem a sua frase. A cor vai com o hex medido do filamento e o acabamento (fosco ou acetinado), tirados do catálogo; no preto, o prompt pede luz que mostre o relevo. A referência da Mel é só de estilo: o prompt manda não copiar a cor dela. Opção nova no catálogo = uma linha nova ali; um teste (`server/__tests__/prompts.test.ts`) falha se faltar, e sem a linha o sistema cai no nome da opção em vez de quebrar. Tamanho não entra: ele só muda a escala da peça impressa.
 4. **O nome**, entre aspas, em relevo na frente da base. Ele é texto do usuário dentro de um prompt: `sanitizePetName` tira aspas, quebras de linha e símbolos, põe em maiúsculas e limita a 30 caracteres. Sem nome, o prompt manda a base lisa e sem texto.
 
 `PROMPT_VERSION` identifica a versão do texto: mude-a a cada ajuste, para saber qual prompt gerou cada prévia.
@@ -228,6 +229,10 @@ Os status são `Novo → Confirmado → Em produção → Pronto → Entregue` (
 **Do pedido ao arquivo da impressora.** Em cada escultura, o botão **Gerar arquivo 3D** transforma a imagem que o cliente aprovou em um arquivo para imprimir. Como cada geração **custa dinheiro** no provedor, o painel pede confirmação antes (também em "Gerar de novo", que cobra outra vez e troca os arquivos), não gera para pedido cancelado, mostra o andamento (barra, quando o provedor informa) e o custo acumulado, e avisa se falhou ("Tentar de novo"). Pronto o arquivo, aparecem **Baixar STL** (vai para o fatiador e a impressora) e **Baixar GLB** (para girar e conferir o modelo), mais um lembrete do que conferir antes de imprimir (escala, malha fechada, base). Com `MODEL_PROVIDER=meshy` o arquivo vem do **Meshy**, já em pé e na altura da peça ([`meshy.md`](meshy.md)); com `mock`, o STL é de teste.
 
 **Endereço no pedido.** O formulário do carrinho pede o nome de quem recebe, o **WhatsApp (obrigatório)** e como o cliente quer receber. Na **entrega** pede o endereço completo; ao digitar o CEP, o servidor consulta o ViaCEP (`GET /api/cep/:cep`, com limite por rede) e preenche rua, bairro, cidade e estado; se não achar, o cliente digita à mão. Na **retirada** não pede endereço. O endereço e o telefone só aparecem no painel: a página do pedido do cliente nunca os mostra.
+
+## Pagamento (Mercado Pago)
+
+O cliente paga o pedido pelo Checkout Pro (Pix, cartão em até 6x, saldo). Pagamento aprovado com o valor certo confirma o pedido sozinho; o frete continua no WhatsApp. O servidor sempre confere o pagamento no Mercado Pago (o aviso e o navegador não decidem nada). Fluxo, telas, segurança, variáveis e como ligar em [`mercado-pago.md`](mercado-pago.md). Exige a migration `0006_pagamentos.sql`.
 
 ## Vouchers e promoção
 

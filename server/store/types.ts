@@ -2,7 +2,16 @@
 // desenvolvimento) e `supabase` (produção). O resto do servidor só conhece
 // esta interface, então trocar de banco é trocar um arquivo.
 
-import type { Address, DeliveryMethod, ItemConfig, ModelStatus, OrderStatus, PreviewStatus } from "../../lib/loja/tipos";
+import type {
+  Address,
+  DeliveryMethod,
+  ItemConfig,
+  ModelStatus,
+  OrderStatus,
+  PaymentStatus,
+  PreviewStatus,
+  VoucherFilter,
+} from "../../lib/loja/tipos";
 import { HttpError } from "../http";
 
 /** A conta de um cliente (o login em si vive no Supabase Auth; aqui ficam os dados da loja). */
@@ -112,6 +121,19 @@ export type OrderRecord = {
   updatedAt: string;
   items: OrderItemRecord[];
   events: OrderEventRecord[];
+} & Partial<OrderPayment>;
+
+/** O último pagamento conhecido do pedido (sempre conferido no provedor). */
+export type OrderPayment = {
+  paymentProvider: string;
+  /** Número do pagamento no provedor. */
+  paymentId: string;
+  paymentStatus: PaymentStatus;
+  paymentStatusDetail?: string;
+  paymentMethod?: string;
+  paymentInstallments?: number;
+  paidCents: number;
+  paidAt?: string;
 };
 
 export type NewPreview = Omit<
@@ -149,11 +171,40 @@ export type VoucherRecord = {
   uses: number;
   expiresAt?: string;
   active: boolean;
+  /** Para quem o dono entregou (só ele vê) e quando marcou como entregue. */
+  deliveredTo?: string;
+  deliveredAt?: string;
   createdAt: string;
   updatedAt: string;
 };
 
 export type NewVoucher = Pick<VoucherRecord, "code" | "label" | "maxUses" | "expiresAt">;
+
+/** As listas do painel (lib/loja/tipos.ts, VOUCHER_FILTERS). Os dois armazenamentos seguem esta regra. */
+export function matchesVoucherFilter(v: VoucherRecord, filter: VoucherFilter, nowMs: number): boolean {
+  const expired = !!v.expiresAt && Date.parse(v.expiresAt) < nowMs;
+  const usable = v.active && v.uses < v.maxUses && !expired;
+  switch (filter) {
+    case "to_deliver":
+      return usable && !v.deliveredAt;
+    case "delivered":
+      return usable && !!v.deliveredAt;
+    case "used":
+      return v.uses > 0;
+    case "inactive":
+      return !v.active || expired;
+    case "all":
+      return true;
+  }
+}
+
+export type VoucherListFilter = {
+  /** Código, motivo ou para quem foi entregue. */
+  q?: string;
+  status: VoucherFilter;
+  /** "Agora", para a validade (ISO). */
+  now: string;
+};
 
 /** O que o dono pode mudar depois de criar (o código, não: ele já foi divulgado). */
 export type VoucherPatch = {
@@ -161,6 +212,8 @@ export type VoucherPatch = {
   label?: string | null;
   maxUses?: number;
   expiresAt?: string | null;
+  deliveredTo?: string | null;
+  deliveredAt?: string | null;
 };
 
 export type VoucherRedemptionRecord = {
@@ -260,6 +313,18 @@ export interface Store {
   ): Promise<OrderRecord>;
   /** Registra um evento na linha do tempo sem mudar o status. */
   addOrderEvent(id: string, event: { status: OrderStatus; note?: string }): Promise<OrderRecord>;
+  /**
+   * Grava o pagamento do pedido. Com `confirmNote`, o pedido passa de "new" para
+   * "confirmed" (com o evento) SE ainda estiver em "new", de uma vez: o aviso do
+   * provedor e a volta do cliente podem chegar juntos, e só um confirma.
+   * `event` é uma anotação extra na linha do tempo (sem mudar o status).
+   * Devolve o pedido e se ele foi confirmado agora.
+   */
+  updateOrderPayment(
+    id: string,
+    payment: OrderPayment,
+    opts?: { confirmNote?: string; event?: { status: OrderStatus; note?: string } },
+  ): Promise<{ order: OrderRecord; confirmed: boolean }>;
   /** Id do pedido que já usa esta prévia, se houver. */
   findOrderIdByPreview(previewId: string): Promise<string | null>;
 
@@ -271,7 +336,11 @@ export interface Store {
   getVoucherByCode(code: string): Promise<VoucherRecord | null>;
   getVoucherById(id: string): Promise<VoucherRecord | null>;
   /** Do mais novo para o mais antigo; busca por código ou rótulo. */
-  listVouchers(filter: { q?: string; limit: number; offset: number }): Promise<{ rows: VoucherRecord[]; total: number }>;
+  /** Vários de uma vez (lote), tudo ou nada: um código repetido → 409 `voucher_exists` e nenhum é criado. */
+  createVouchers(inputs: NewVoucher[]): Promise<VoucherRecord[]>;
+  listVouchers(filter: VoucherListFilter & { limit: number; offset: number }): Promise<{ rows: VoucherRecord[]; total: number }>;
+  /** Quantos há em cada lista (com a mesma busca), para as abas do painel. */
+  countVouchers(filter: Omit<VoucherListFilter, "status">): Promise<Record<VoucherFilter, number>>;
   updateVoucher(id: string, patch: VoucherPatch): Promise<VoucherRecord>;
   /** Pedidos que usaram o voucher, do mais novo para o mais antigo. */
   listVoucherRedemptions(voucherId: string): Promise<VoucherRedemptionRecord[]>;

@@ -139,6 +139,68 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export const canTransition = (from: OrderStatus, to: OrderStatus) =>
   ORDER_TRANSITIONS[from].includes(to);
 
+// ───────── Pagamento (Mercado Pago) ─────────
+
+/**
+ * Situação do pagamento, como o Mercado Pago informa (resumida):
+ * pending = Pix gerado e ainda não pago; in_process = em análise (cartão);
+ * approved = pago; rejected/cancelled = não aprovado; refunded = devolvido;
+ * charged_back = contestado pelo comprador no cartão.
+ */
+export type PaymentStatus =
+  | "pending"
+  | "in_process"
+  | "approved"
+  | "rejected"
+  | "cancelled"
+  | "refunded"
+  | "charged_back";
+
+export const PAYMENT_STATUSES: PaymentStatus[] = [
+  "pending",
+  "in_process",
+  "approved",
+  "rejected",
+  "cancelled",
+  "refunded",
+  "charged_back",
+];
+
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+  pending: "Aguardando pagamento",
+  in_process: "Pagamento em análise",
+  approved: "Pago",
+  rejected: "Pagamento recusado",
+  cancelled: "Pagamento cancelado",
+  refunded: "Pagamento devolvido",
+  charged_back: "Pagamento contestado",
+};
+
+/** Como o cliente pagou (o que o Mercado Pago informa). */
+export const PAYMENT_METHOD_LABEL: Record<string, string> = {
+  pix: "Pix",
+  credit_card: "cartão de crédito",
+  debit_card: "cartão de débito",
+  account_money: "saldo do Mercado Pago",
+  ticket: "boleto",
+  bank_transfer: "transferência",
+};
+
+export const paymentMethodLabel = (method: string | undefined) =>
+  method ? (PAYMENT_METHOD_LABEL[method] ?? method.replace(/_/g, " ")) : undefined;
+
+/** O pagamento do pedido, como o cliente e o dono veem. */
+export type PaymentDto = {
+  status: PaymentStatus;
+  /** pix, credit_card, debit_card, account_money… */
+  method?: string;
+  installments?: number;
+  /** Quanto o Mercado Pago recebeu (pode diferir do total se algo der errado). */
+  paidCents?: number;
+  /** Quando foi aprovado. */
+  paidAt?: string;
+};
+
 // ───────── DTOs (o que a API devolve) ─────────
 
 export type PreviewDto = {
@@ -193,6 +255,7 @@ export type MyOrderDto = {
   createdAt: string;
   itemCount: number;
   estimateCents: number | null;
+  paymentStatus?: PaymentStatus;
 };
 
 export type AdminUserDto = {
@@ -237,6 +300,10 @@ export type OrderDto = {
   voucherCode?: string;
   items: OrderItemDto[];
   timeline: OrderEventDto[];
+  /** O último pagamento conhecido (ausente = ainda não pagou nem tentou). */
+  payment?: PaymentDto;
+  /** O site pode abrir o pagamento agora (pagamento ligado, total acima de zero, ainda não pago). */
+  canPay: boolean;
 };
 
 export type ModelDto = {
@@ -275,6 +342,8 @@ export type AdminOrderDto = Omit<OrderDto, "items"> & {
   adminNotes?: string;
   items: AdminOrderItemDto[];
   updatedAt: string;
+  /** Número do pagamento no Mercado Pago (para achar na conta dele). */
+  paymentId?: string;
 };
 
 export type AdminOrderSummaryDto = {
@@ -297,6 +366,7 @@ export type AdminOrderSummaryDto = {
   /** Código do voucher, quando o pedido usou um. */
   voucherCode?: string;
   thumbUrl?: string;
+  paymentStatus?: PaymentStatus;
 };
 
 // ───────── Vouchers (presente do dono: uma escultura Mini de 10 cm) ─────────
@@ -316,6 +386,24 @@ export const VOUCHER_STATUS_LABEL: Record<VoucherStatus, string> = {
   disabled: "Desativado",
 };
 
+/**
+ * As listas do painel de vouchers (o "repertório" do dono):
+ *  - to_deliver: ativos, dentro da validade, com uso sobrando e ainda não entregues a ninguém;
+ *  - delivered: entregues a alguém e ainda valendo (esperando o cliente usar);
+ *  - used: já usados em algum pedido;
+ *  - inactive: vencidos ou desativados.
+ */
+export const VOUCHER_FILTERS = ["to_deliver", "delivered", "used", "inactive", "all"] as const;
+export type VoucherFilter = (typeof VOUCHER_FILTERS)[number];
+
+export const VOUCHER_FILTER_LABEL: Record<VoucherFilter, string> = {
+  to_deliver: "Para entregar",
+  delivered: "Entregues",
+  used: "Usados",
+  inactive: "Vencidos ou desativados",
+  all: "Todos",
+};
+
 /** Voucher aceito no carrinho (vale uma escultura Mini de 10 cm, de presente). */
 export type VoucherCheckDto = { code: string };
 
@@ -332,6 +420,9 @@ export type AdminVoucherDto = {
   active: boolean;
   status: VoucherStatus;
   createdAt: string;
+  /** Para quem o dono entregou o código (anotação dele) e quando marcou. */
+  deliveredTo?: string;
+  deliveredAt?: string;
   /** Pedidos que usaram, do mais novo para o mais antigo. */
   redemptions: { orderId: string; orderCode: string; at: string; accountEmail?: string }[];
 };
@@ -353,6 +444,11 @@ export type ConfigDto = {
   /** Endereço para entrar com Google (só aparece se estiver ligado). */
   googleLoginUrl?: string;
   catalogVersion: string;
+  /**
+   * Pagamento pelo site. Ausente = desligado (o pagamento é combinado no WhatsApp).
+   * mode "test" = credenciais de teste do Mercado Pago (ninguém paga de verdade).
+   */
+  payments?: { provider: "mercadopago" | "mock"; mode: "live" | "test" | "mock" };
 };
 
 export type ApiErrorBody = { error: { code: string; message: string } };
