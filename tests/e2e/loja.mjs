@@ -186,15 +186,15 @@ try {
   check('banner "Modo demonstração" aparece (IA simulada)', true)
   // "Monte a sua": as escolhas da vitrine viram o link do configurador
   const ctaHref = () => evaluate(`document.querySelector('#tamanhos a')?.getAttribute('href')`)
-  check('vitrine: "Monte a sua" já vem com escolhas e leva ao configurador', (await ctaHref()) === '/personalizar?tamanho=media&tipo=sentado&cor=branco', await ctaHref())
+  check('vitrine: "Monte a sua" já vem com escolhas e leva ao configurador', (await ctaHref()) === '/personalizar?tamanho=media&tipo=sentado&cor=bege', await ctaHref())
   await click('#tamanhos label:has(input[value=grande])')
   await click('#tamanhos label:has(input[value=busto])')
-  await click('#tamanhos label:has(input[value=preto])')
-  check('vitrine: trocar tamanho, tipo e cor atualiza o link', (await ctaHref()) === '/personalizar?tamanho=grande&tipo=busto&cor=preto', await ctaHref())
-  check('vitrine: a prévia mostra a escolha em texto', /Grande · Busto · Preto/.test(await evaluate(`document.querySelector('#tamanhos figcaption')?.textContent`)))
+  await click('#tamanhos label:has(input[value=cafe])')
+  check('vitrine: trocar tamanho, tipo e cor atualiza o link', (await ctaHref()) === '/personalizar?tamanho=grande&tipo=busto&cor=cafe', await ctaHref())
+  check('vitrine: a prévia mostra a escolha em texto', /Grande · Busto · Marrom/.test(await evaluate(`document.querySelector('#tamanhos figcaption')?.textContent`)))
   await shot('00b-monte-a-sua')
-  await go('/personalizar?tamanho=grande&tipo=busto&cor=preto')
-  check('configurador: tamanho, tipo e cor vindos da vitrine já começam no passo do nome', /Qual é o nome do seu pet/.test(await text()) && /Grande/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)) && /Preto/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)))
+  await go('/personalizar?tamanho=grande&tipo=busto&cor=cafe')
+  check('configurador: tamanho, tipo e cor vindos da vitrine já começam no passo do nome', /Qual é o nome do seu pet/.test(await text()) && /Grande/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)) && /Marrom/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)))
   await go('/quadros')
   check('/quadros: mostra "em breve" (fora do Google) e leva à escultura', /Os quadros chegam em breve/.test(await text()) && (await evaluate(`document.querySelector('meta[name=robots]')?.content ?? ''`)).includes('noindex') && !!(await evaluate(`!!document.querySelector('main a[href="/personalizar"]')`)))
   await go('/quadros/personalizar')
@@ -214,6 +214,8 @@ try {
   check('"Continuar" fica desabilitado até escolher o tipo', noPose.disabled === true)
   await click('label:has(input[value=sentado])') ; await next() // → cor
   await shot('01c-cor')
+  const colorValues = await evaluate(`[...document.querySelectorAll('input[name=cor]')].map((i) => i.value).join(',')`)
+  check('cor: só os filamentos do dono (Fóssil, Caramelo, Marrom e Cinza; sem branco e preto)', colorValues === 'bege,marrom,cafe,cinza', colorValues)
   await click('label:has(input[value=cinza])'); await next() // → nome
   await type('input[maxlength="30"]', 'Thor')
   await shot('01d-nome')
@@ -349,6 +351,13 @@ try {
   check('o link do WhatsApp vai para o número da loja, em nova aba', /^https:\/\/wa\.me\/5519971548471\?text=/.test(sent.wa))
   const after = await evaluate(`({ cart: localStorage.getItem('cp:carrinho:v1'), orders: JSON.parse(localStorage.getItem('cp:pedidos:v1') || '[]') })`)
   check('carrinho esvaziou e o pedido ficou no histórico deste aparelho', JSON.parse(after.cart).length === 0 && after.orders[0]?.code === sent.code)
+  // carrinho guardado antes de 02/12/2026 com uma escultura em branco (cor que saiu da loja)
+  await evaluate(`localStorage.setItem('cp:carrinho:v1', JSON.stringify([{ id: 'item-antigo', previewId: 'previa-antiga-branco', addedAt: '2026-11-25T12:00:00.000Z', options: { productType: 'escultura', sizeId: 'media', poseId: 'sentado', colorId: 'branco', petName: 'Neve' } }]))`)
+  await go('/carrinho')
+  await waitFor(`document.body.innerText.includes('Escultura 3D de Neve')`, 10000, 'carrinho antigo com a escultura em branco')
+  const oldCart = await text()
+  check('carrinho antigo em branco: mostra o item e avisa que a cor saiu da loja', /A cor Branco saiu da loja/.test(oldCart) && /Média · Sentado · Branco/.test(oldCart), oldCart.match(/.{0,60}saiu da loja.{0,60}/)?.[0])
+  await evaluate(`localStorage.setItem('cp:carrinho:v1', '[]')`)
 
   // ───────── 4. acompanhar ─────────
   phase = 'acompanhar'
@@ -594,7 +603,7 @@ try {
   check('login por /entrar?proximo=/personalizar volta para a página pedida', true)
   await go('/personalizar?tamanho=grande')
   await click('button', 'Continuar'); await click('label:has(input[value=busto])'); await click('button', 'Continuar')
-  await click('label:has(input[value=preto])'); await click('button', 'Continuar')
+  await click('label:has(input[value=cafe])'); await click('button', 'Continuar')
   await type('input[maxlength="30"]', 'recusar'); await click('button', 'Continuar')
   await setFile('input[type=file]', photoPath)
   await waitFor(`!!document.querySelector('img[alt="A foto que você escolheu"]')`, 15000)
@@ -649,7 +658,7 @@ try {
 
   // ───────── 8. presente: o cliente abre o link do voucher e faz o pedido sem pagar nada ─────────
   phase = 'presente'
-  await go(`/personalizar?voucher=${firstCode}&tamanho=grande&tipo=sentado&cor=branco`)
+  await go(`/personalizar?voucher=${firstCode}&tamanho=grande&tipo=sentado&cor=bege`)
   await waitFor(`!!document.querySelector('aside[aria-label="Seu voucher"]')`, 8000, 'faixa do voucher')
   check('link do voucher: as escolhas do endereço continuam valendo (Grande)', /Grande/.test(await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)))
   await click('button', 'Continuar') // nome → foto
@@ -699,9 +708,9 @@ try {
   await shot('20-criar-conta')
   await click('button[type=submit]', 'Criar conta grátis')
   await waitFor(`!!document.querySelector('header button[aria-label="Minha conta"]')`, 10000, 'segunda conta criada')
-  const burst = await evaluate(`(async () => { const out = []; for (let i = 0; i < 4; i++) { const r = await fetch('/api/previews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ options: { sizeId: 'media', poseId: 'sentado', colorId: 'branco' } }) }); out.push(r.status) } return out })()`)
+  const burst = await evaluate(`(async () => { const out = []; for (let i = 0; i < 4; i++) { const r = await fetch('/api/previews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ options: { sizeId: 'media', poseId: 'sentado', colorId: 'bege' } }) }); out.push(r.status) } return out })()`)
   check('o servidor recusa a 4ª prévia da conta (403) depois de 3 criadas', JSON.stringify(burst) === '[201,201,201,403]', JSON.stringify(burst))
-  await go('/personalizar?tamanho=media&tipo=sentado&cor=branco')
+  await go('/personalizar?tamanho=media&tipo=sentado&cor=bege')
   await click('button', 'Continuar') // nome → foto
   await setFile('input[type=file]', photoPath)
   await waitFor(`!!document.querySelector('img[alt="A foto que você escolheu"]')`, 15000)

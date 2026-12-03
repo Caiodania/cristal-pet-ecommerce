@@ -8,7 +8,7 @@ const legacy = {
   id: "item-escultura",
   previewId: "previa-escultura",
   addedAt: "2026-11-10T12:00:00.000Z",
-  options: { sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Mel" },
+  options: { sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Mel" },
 };
 const portrait = {
   id: "item-quadro",
@@ -31,7 +31,7 @@ test("carrinho persistido continua legível após atualização, com escultura a
     assert.deepEqual(loaded.map((item) => productType(item.options)), ["escultura", "quadro"]);
     assert.equal(loaded[0].previewId, legacy.previewId);
     assert.equal(loaded[1].previewId, portrait.previewId);
-    assert.match(productDetails(loaded[0].options), /Média · Sentado · Branco/);
+    assert.match(productDetails(loaded[0].options), /Média · Sentado · Fóssil/);
     assert.match(productDetails(loaded[1].options), /30 × 40 cm · Aquarela · Moldura preta/);
     store.set(loaded);
     const reloaded = createLocalStore<CartItem[]>("cp:carrinho:v1", [], normalizeCart).get();
@@ -47,7 +47,7 @@ test("dados locais incompletos ou de outro tipo não viram esculturas por engano
   const result = normalizeCart([
     null,
     { ...portrait, options: { ...portrait.options, productType: "caneca" } },
-    { ...portrait, options: { productType: "quadro", sizeId: "30x40", poseId: "sentado", colorId: "branco" } },
+    { ...portrait, options: { productType: "quadro", sizeId: "30x40", poseId: "sentado", colorId: "bege" } },
     { ...legacy, options: { sizeId: "media" } },
     legacy,
     { ...legacy, id: "outro-id" },

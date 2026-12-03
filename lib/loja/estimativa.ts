@@ -4,6 +4,7 @@
 
 import { catalog as defaultCatalog, type Catalog } from "../../content/estatua";
 import { portraitCatalog, type PortraitCatalog } from "../../content/quadros";
+import { colorOf } from "./produtos";
 import type { ItemConfig } from "./tipos";
 
 export type PriceResult =
@@ -28,7 +29,9 @@ export function priceItem(config: ItemConfig, catalog: Catalog = defaultCatalog,
   }
   const size = catalog.sizes.find((s) => s.id === config.sizeId);
   const pose = catalog.poses.find((p) => p.id === config.poseId);
-  const color = catalog.colors.find((c) => c.id === config.colorId);
+  // uma cor que saiu da loja ainda tem preço (carrinho antigo mostra o valor);
+  // quem barra prévia e pedido nela é o servidor (validate.ts e assertOnSale)
+  const color = colorOf(config.colorId, catalog);
   if (!size) return { ok: false, error: `Tamanho inválido: ${config.sizeId}` };
   if (!pose) return { ok: false, error: `Tipo inválido: ${config.poseId}` };
   if (!color) return { ok: false, error: `Cor inválida: ${config.colorId}` };

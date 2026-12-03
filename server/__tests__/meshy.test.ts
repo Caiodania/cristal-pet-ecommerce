@@ -11,7 +11,7 @@ const config = (env: Record<string, string> = {}) => loadConfig({
   NODE_ENV: "test", STORE: "memory", AUTH_PROVIDER: "memory", MODEL_PROVIDER: "meshy",
   MESHY_API_KEY: "msy_test-never-real", MESHY_CREDIT_COST_CENTS: "11", ...env,
 });
-const options = { sizeId: "pequena", poseId: "sentado", colorId: "branco", petName: "Luna", poseLabel: "Sentado", colorLabel: "Branco", colorHex: "#f3f0e8" };
+const options = { sizeId: "pequena", poseId: "sentado", colorId: "bege", petName: "Luna", poseLabel: "Sentado", colorLabel: "Fóssil", colorHex: "#c9b590" };
 const input = (heightMm: number | null = 150): Parameters<PrintModelProvider["submit"]>[0] => ({
   image: { url: "https://private.example/img?token=secret", bytes: fakeJpeg(), contentType: "image/jpeg" },
   heightMm,

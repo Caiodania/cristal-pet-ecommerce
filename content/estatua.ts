@@ -58,7 +58,14 @@ export type Catalog = {
   version: string;
   sizes: Size[];
   poses: Pose[];
+  /** As cores à venda: só filamentos que o dono tem na oficina. */
   colors: Color[];
+  /**
+   * Cores que saíram da loja (o dono não tem o filamento). Ficam aqui só para
+   * prévias, carrinhos e pedidos antigos continuarem com nome e ficha: nenhuma
+   * prévia nem pedido novo sai nelas (lib/loja/produtos.ts, `retiredColor`).
+   */
+  retiredColors: Color[];
   /**
    * A escultura do voucher: sai só de presente, num pedido com voucher, e NÃO é
    * vendida (fica fora de `sizes`, então não aparece na loja nem passa no preço).
@@ -74,7 +81,7 @@ export type Catalog = {
 };
 
 export const catalog: Catalog = {
-  version: "filamentos-2026-11-20",
+  version: "filamentos-2026-12-02",
 
   sizes: [
     {
@@ -126,18 +133,25 @@ export const catalog: Catalog = {
     },
   ],
 
-  // Os filamentos da impressora do dono (fotos das caixas, 20/11/2026). O swatch
-  // foi medido nas fotos, com a etiqueta branca da caixa como referência de luz.
-  // A IA da prévia recebe a mesma cor e o mesmo acabamento: PROMPT_COLORS em
-  // server/providers/prompts.ts. Filamento novo = uma cor aqui e uma linha lá.
+  // Os filamentos que o dono tem (fotos das caixas, 20/11 e 02/12/2026). Os
+  // fabricantes não publicam o hex: o swatch foi medido nas fotos, com a etiqueta
+  // branca da caixa como referência de luz. É ESTE hex que vale em todas as etapas:
+  // bolinha da cor, simulação na foto (lib/loja/material.ts), texto da IA da
+  // prévia (PROMPT_COLORS em server/providers/prompts.ts) e ficha de produção.
+  // Filamento novo = uma cor aqui e uma linha lá.
   // Os ids "bege" e "marrom" são de antes da troca: prévias, carrinhos e pedidos
-  // já gravados usam esses ids, por isso não mudam.
+  // já gravados usam esses ids, por isso não mudam (o Marrom da Voolt3D é "cafe").
   colors: [
-    { id: "branco", label: "Branco", finish: "acetinado", filament: "PLA branco", description: "Branco puro, com um leve brilho que realça cada detalhe do pelo.", swatch: "#f2f2ef" },
     { id: "bege", label: "Fóssil", finish: "fosco", filament: "PLA Premium Fóssil Velvet (Voolt3D)", description: "Bege-pedra aveludado e fosco, quente e acolhedor.", swatch: "#c9b590" },
     { id: "marrom", label: "Caramelo", finish: "fosco", filament: "PLA Matte Caramelo (Multfila)", description: "Caramelo dourado e fosco, um tom de mel.", swatch: "#bd9a5c" },
+    { id: "cafe", label: "Marrom", finish: "acetinado", filament: "PLA Premium Marrom (Voolt3D)", description: "Marrom café, profundo e aconchegante, com um leve brilho.", swatch: "#69503f" },
     { id: "cinza", label: "Cinza", finish: "fosco", filament: "PLA Matte Cinza (Multfila)", description: "Cinza fosco de tom médio, discreto e moderno.", swatch: "#a5a4a0" },
-    { id: "preto", label: "Preto", finish: "acetinado", filament: "PLA preto", description: "Preto clássico, com um leve brilho e muito contraste.", swatch: "#232325" },
+  ],
+
+  // Saíram em 02/12/2026: o dono não tem esses filamentos.
+  retiredColors: [
+    { id: "branco", label: "Branco", finish: "acetinado", filament: "PLA branco", description: "Branco puro, com um leve brilho.", swatch: "#f2f2ef" },
+    { id: "preto", label: "Preto", finish: "acetinado", filament: "PLA preto", description: "Preto clássico, com um leve brilho.", swatch: "#232325" },
   ],
 
   // Presente do voucher (pedido do cliente, 20/11/2026): uma escultura de 10 cm, que não é vendida.

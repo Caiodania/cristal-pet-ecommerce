@@ -239,12 +239,12 @@ describe("prévia (foto → imagem da escultura)", () => {
     const { ctx } = makeCtx();
     const id = await readyPreview(ctx);
     const again = await call(ctx, "POST", `/api/previews/${id}/regenerate`, {
-      json: { sessionId: SESSION, options: { ...OPTIONS, colorId: "preto" } },
+      json: { sessionId: SESSION, options: { ...OPTIONS, colorId: "cafe" } },
     });
     assert.equal(again.status, 201);
     assert.notEqual(again.body.id, id);
     assert.equal(again.body.status, "generating");
-    assert.equal(again.body.options.colorId, "preto");
+    assert.equal(again.body.options.colorId, "cafe");
     assert.equal(again.body.remaining, 1); // 3 por dia: já usou 2
     const polled = await call(ctx, "GET", `/api/previews/${again.body.id}`);
     assert.equal(polled.body.status, "ready");

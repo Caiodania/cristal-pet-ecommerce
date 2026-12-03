@@ -119,7 +119,7 @@ export function fakeJpeg(size = 4096): Uint8Array {
 
 export const SESSION = "sessao-de-teste-abcdef123456";
 
-export const OPTIONS = { sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Thor" };
+export const OPTIONS = { sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Thor" };
 
 /** Cria a prévia, envia a foto, inicia e espera ficar pronta. Devolve o id público. */
 export async function readyPreview(

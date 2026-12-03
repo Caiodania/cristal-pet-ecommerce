@@ -62,7 +62,7 @@ describe("Nano Banana: protocolo, arquivos e falhas sem rede", () => {
     });
     const styleReferences = [{ bytes: png, contentType: "image/png" }];
     await provider.submit({ ...input(), styleReferences });
-    await provider.submit({ ...input({ ...OPTIONS, colorHex: "#ffffff", colorLabel: "Branco", poseLabel: "Sentado" }), styleReferences });
+    await provider.submit({ ...input({ ...OPTIONS, colorHex: "#c9b590", colorLabel: "Fóssil", poseLabel: "Sentado" }), styleReferences });
     assert.deepEqual(lengths, [2, 3]);
     assert.deepEqual(ratios, ["2:3", "4:5"]);
   });

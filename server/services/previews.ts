@@ -12,6 +12,7 @@
 
 import { catalog } from "../../content/estatua";
 import { portraitCatalog } from "../../content/quadros";
+import { colorOf, retiredColor, retiredColorMessage } from "../../lib/loja/produtos";
 import type { PreviewDto } from "../../lib/loja/tipos";
 import { randomToken, sha256Hex } from "../crypto";
 import type { Ctx } from "../context";
@@ -89,7 +90,7 @@ async function reserve(ctx: Ctx, input: NewPreview): Promise<PreviewRecord> {
 export function statueOptions(rec: PreviewRecord): StatueOptions {
   if (rec.options.productType === "quadro") throw new HttpError(409, "model_not_applicable", "Quadros não usam opções de escultura.");
   const pose = catalog.poses.find((p) => p.id === rec.options.poseId);
-  const color = catalog.colors.find((c) => c.id === rec.options.colorId);
+  const color = colorOf(rec.options.colorId);
   return {
     ...rec.options,
     poseLabel: pose?.label ?? rec.options.poseId,
@@ -157,11 +158,16 @@ async function mustGet(ctx: Ctx, publicId: string, user: ProfileRecord): Promise
 
 // ───────── 1. criar ─────────
 
-/** Quadro fora de venda (content/quadros.ts): nem prévia (gasto com IA) nem pedido. */
+/**
+ * Quadro fora de venda (content/quadros.ts) ou escultura numa cor que saiu da
+ * loja (o dono não tem o filamento): nem prévia (gasto com IA) nem pedido.
+ */
 export function assertOnSale(ctx: Ctx, options: PreviewRecord["options"]): void {
   if (options.productType === "quadro" && !ctx.config.portraitsEnabled) {
     throw new HttpError(409, "product_unavailable", "Os quadros ainda não estão à venda. Por enquanto, a loja faz esculturas 3D.");
   }
+  const retired = retiredColor(options);
+  if (retired) throw new HttpError(409, "product_unavailable", retiredColorMessage(retired));
 }
 
 export async function createPreview(

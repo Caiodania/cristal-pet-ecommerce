@@ -136,7 +136,7 @@ describe("fotos do pedido no painel", () => {
 
   it("o nome do pet com acento e símbolos vira um nome de arquivo seguro", async () => {
     const { ctx } = makeCtx();
-    const preview = await readyPreview(ctx, { options: { sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Mel é #1/ão" } });
+    const preview = await readyPreview(ctx, { options: { sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Mel é #1/ão" } });
     const created = await call(ctx, "POST", "/api/orders", { json: { previewIds: [preview], customer: CUSTOMER, consent: true } });
     const { detail } = await adminOrder(ctx, created.body.order.code);
     const res = await call(ctx, "GET", detail.items[0].photoDownloadUrl, { anonymous: true });

@@ -1,6 +1,24 @@
-import { catalog } from "../../content/estatua";
+import { catalog, type Catalog, type Color } from "../../content/estatua";
 import { portraitCatalog } from "../../content/quadros";
 import type { ItemConfig, ProductType } from "./tipos";
+
+/** A cor pelo id: uma das à venda ou uma que saiu da loja (prévias e pedidos antigos). */
+export function colorOf(colorId: string | undefined, cat: Catalog = catalog): Color | undefined {
+  return cat.colors.find((c) => c.id === colorId) ?? cat.retiredColors.find((c) => c.id === colorId);
+}
+
+/** A cor da escultura, se ela saiu da loja (o dono não tem mais o filamento). */
+export function retiredColor(config: ItemConfig, cat: Catalog = catalog): Color | undefined {
+  if (config.productType === "quadro") return undefined;
+  return cat.retiredColors.find((c) => c.id === config.colorId);
+}
+
+/** O aviso na ficha de produção de um pedido antigo numa cor que saiu da loja. */
+export const RETIRED_SPEC_NOTE = "Atenção: cor fora de linha (sem filamento). Combine outra cor com o cliente.";
+
+/** O aviso de uma escultura numa cor que saiu da loja (site e servidor). */
+export const retiredColorMessage = (color: Color): string =>
+  `A cor ${color.label} saiu da loja: não temos mais esse filamento. Escolha outra cor e gere a prévia de novo.`;
 
 /** Tamanho da escultura pelo id, incluindo o Mini do voucher (que não é vendido). */
 export function sculptureSize(sizeId: string): { label: string; cm: number | null } | undefined {
@@ -40,7 +58,7 @@ export function productDetails(config: ItemConfig): string {
   return [
     sculptureSize(config.sizeId)?.label ?? config.sizeId,
     catalog.poses.find((p) => p.id === config.poseId)?.label ?? config.poseId,
-    catalog.colors.find((c) => c.id === config.colorId)?.label ?? config.colorId,
+    colorOf(config.colorId)?.label ?? config.colorId,
   ].join(" · ");
 }
 
@@ -58,10 +76,12 @@ export type SculptureSpec = {
   poseLabel: string;
   /** A escultura de presente do voucher (Mini). */
   gift: boolean;
+  /** Pedido antigo numa cor que saiu da loja: o dono combina outra cor com o cliente. */
+  retired: boolean;
 };
 
 export function sculptureSpec(config: ItemConfig): SculptureSpec {
-  const color = catalog.colors.find((c) => c.id === config.colorId);
+  const color = colorOf(config.colorId);
   const size = sculptureSize(config.sizeId);
   return {
     name: (config.petName ?? "").replace(/\s+/g, " ").trim().toUpperCase(),
@@ -69,6 +89,7 @@ export function sculptureSpec(config: ItemConfig): SculptureSpec {
     filament: color?.filament,
     finish: color?.finish,
     swatch: color?.swatch,
+    retired: !!retiredColor(config),
     sizeLabel: size?.label ?? config.sizeId,
     heightCm: size?.cm ?? null,
     poseLabel: catalog.poses.find((p) => p.id === config.poseId)?.label ?? config.poseId ?? "—",
@@ -82,6 +103,7 @@ export function sculptureSpecText(spec: SculptureSpec, header: string, notes?: s
     header,
     `Nome na base: ${spec.name || "sem nome"}`,
     `Cor: ${spec.colorLabel}${spec.filament ? ` (${spec.filament}${spec.finish ? `, ${spec.finish}` : ""})` : ""}`,
+    ...(spec.retired ? [RETIRED_SPEC_NOTE] : []),
     `Tamanho: ${spec.sizeLabel}${spec.heightCm && !/cm/.test(spec.sizeLabel) ? `, ${spec.heightCm} cm de altura` : ""}`,
     `Tipo: ${spec.poseLabel}`,
     ...(spec.gift ? ["Presente do voucher (sem custo para o cliente)"] : []),

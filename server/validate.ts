@@ -3,6 +3,7 @@
 
 import { catalog as defaultCatalog, type Catalog } from "../content/estatua";
 import { priceItem } from "../lib/loja/estimativa";
+import { retiredColor, retiredColorMessage } from "../lib/loja/produtos";
 import {
   BR_STATES,
   VOUCHER_CODE_PATTERN,
@@ -62,6 +63,9 @@ export function parseItemConfig(raw: unknown, catalog: Catalog = defaultCatalog)
   };
   const result = priceItem(config, catalog);
   if (!result.ok) throw bad(result.error);
+  // escolha nova só nas cores à venda (a que saiu só vale para mostrar o que já existe)
+  const retired = retiredColor(config, catalog);
+  if (retired) throw bad(retiredColorMessage(retired));
   return config;
 }
 

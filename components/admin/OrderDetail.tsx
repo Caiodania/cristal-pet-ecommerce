@@ -9,7 +9,7 @@ import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
 import { Lightbox, type LightboxImage } from "@/components/ui/Lightbox";
 import { Alert, Loading, StatusBadge, Timeline, formatDateTime } from "@/components/ui/Status";
 import { DownloadIcon } from "@/components/ui/icons";
-import { isVoucherGift, productDetails, productLabel, sculptureSpec, sculptureSpecText } from "@/lib/loja/produtos";
+import { RETIRED_SPEC_NOTE, isVoucherGift, productDetails, productLabel, sculptureSpec, sculptureSpecText } from "@/lib/loja/produtos";
 import { site } from "@/content/site";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { formatCents } from "@/lib/loja/estimativa";
@@ -114,6 +114,7 @@ function ProductionSheet({
               {spec.finish && <span className="text-base font-normal text-ink-soft"> · {spec.finish}</span>}
             </dd>
             {spec.filament && <dd className="text-sm text-ink-soft">{spec.filament}</dd>}
+            {spec.retired && <dd className="text-sm font-semibold text-danger">{RETIRED_SPEC_NOTE}</dd>}
           </div>
         </div>
         <div className="grid">

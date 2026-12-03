@@ -86,7 +86,7 @@ const call = async (method: string, path: string, init: { json?: unknown; body?:
 };
 
 const password = "Check-" + Math.random().toString(36).slice(2, 12) + "9";
-const options = { sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Teste" };
+const options = { sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Teste" };
 const db = createClient(url, key, { auth: { persistSession: false } });
 const created = { orderCode: "", voucherOrderCode: "", voucherId: "", batchIds: [] as string[], previewIds: [] as string[], paths: [] as string[], userId: "", ownerId: "" };
 const address = {

@@ -187,7 +187,8 @@ export function Dashboard() {
                                   style={{ background: spec.swatch }}
                                 />
                                 <span>
-                                  <strong>{spec.colorLabel}</strong> · {spec.sizeLabel} · {spec.poseLabel}
+                                  <strong>{spec.colorLabel}</strong>
+                                  {spec.retired && <strong className="text-danger"> (cor fora de linha)</strong>} · {spec.sizeLabel} · {spec.poseLabel}
                                   {spec.name && <span className="block font-semibold tracking-wide">{spec.name}</span>}
                                 </span>
                               </span>

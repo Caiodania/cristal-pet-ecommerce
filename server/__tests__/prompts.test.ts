@@ -15,8 +15,8 @@ import { OPTIONS, makeCtx, readyPreview } from "./helpers";
 const input = (over: Partial<Parameters<typeof buildStatuePrompt>[0]> = {}) => ({
   poseId: "sentado",
   poseLabel: "Sentado",
-  colorId: "branco",
-  colorLabel: "Branco",
+  colorId: "bege",
+  colorLabel: "Fóssil",
   petName: "Mel",
   ...over,
 });
@@ -37,14 +37,14 @@ describe("prompt da prévia: o que o cliente escolheu vira instrução", () => {
       assert.ok(prompt.includes(`(hex ${color.swatch.toUpperCase()})`), color.id);
       assert.match(prompt, color.finish === "fosco" ? /fully matte finish/ : /satin finish/, color.id);
     }
-    // só o preto ganha a instrução de luz; a cor clara não precisa
-    assert.ok(!/soft highlights along/.test(buildStatuePrompt(input({ colorId: "branco" }))));
+    // só o filamento escuro (o Marrom) ganha a instrução de luz; as cores claras não precisam
+    assert.ok(!/soft highlights along/.test(buildStatuePrompt(input({ colorId: "bege" }))));
   });
 
   it("a cor, a pose e o nome entram no texto", () => {
-    const prompt = buildStatuePrompt(input({ poseId: "busto", colorId: "preto", petName: "Thor" }));
-    assert.match(prompt, /true jet black \(hex #232325\), with a satin finish/);
-    assert.match(prompt, /soft highlights along the sculpted fur/); // o preto não pode esconder o relevo
+    const prompt = buildStatuePrompt(input({ poseId: "busto", colorId: "cafe", petName: "Thor" }));
+    assert.match(prompt, /deep coffee brown, a warm dark chocolate tone \(hex #69503F\), with a satin finish/);
+    assert.match(prompt, /soft highlights along the sculpted fur/); // o marrom escuro não pode esconder o relevo
     assert.match(prompt, /Bust: only the head/);
     assert.match(prompt, /the word "THOR"/);
     assert.match(prompt, /octagonal plinth/);

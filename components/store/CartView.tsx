@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { CheckboxField, TextAreaField, TextField } from "@/components/ui/Field";
 import { Alert, Loading } from "@/components/ui/Status";
 import { ArrowRightIcon, TrashIcon } from "@/components/ui/icons";
-import { asVoucherGift, productDetails, productLabel } from "@/lib/loja/produtos";
+import { asVoucherGift, productDetails, productLabel, retiredColor, retiredColorMessage } from "@/lib/loja/produtos";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { LoginPrompt } from "@/components/conta/LoginPrompt";
 import { EMPTY_ENTREGA, EntregaForm, toAddress, validateEntrega, type EntregaErrors, type EntregaValues } from "./EntregaForm";
@@ -44,8 +44,11 @@ function CartItemRow({
   gift?: boolean;
   /** O presente do voucher ou o desconto da promoção neste item. */
   tag?: string;
-  /** Produto fora de venda (quadro guardado num carrinho antigo): precisa sair do carrinho. */
-  unavailable?: boolean;
+  /**
+   * Produto fora de venda guardado num carrinho antigo (quadro pausado ou cor que
+   * saiu da loja): o aviso de que precisa sair do carrinho.
+   */
+  unavailable?: string;
   onRemove: () => void;
   onGone: (id: string) => void;
 }) {
@@ -102,7 +105,7 @@ function CartItemRow({
         )}
         {unavailable && (
           <p role="alert" className="text-sm font-semibold text-danger">
-            Os quadros ainda não estão à venda. Remova este item para enviar o pedido.
+            {unavailable}
           </p>
         )}
         {preview.status === "gone" && (
@@ -295,8 +298,16 @@ export function CartView() {
   }
 
   const sculptures = cart.items.filter((i) => i.options.productType !== "quadro");
-  // quadro guardado no carrinho de antes da pausa: o servidor recusaria o pedido
-  const isUnavailable = (item: CartItem) => !portraitsOnSale && item.options.productType === "quadro";
+  // guardado no carrinho antes de sair de venda (quadro pausado, cor que saiu da
+  // loja): o servidor recusaria o pedido, então o item precisa sair
+  const unavailableReason = (item: CartItem): string | undefined => {
+    if (!portraitsOnSale && item.options.productType === "quadro") {
+      return "Os quadros ainda não estão à venda. Remova este item para enviar o pedido.";
+    }
+    const retired = retiredColor(item.options);
+    return retired ? `${retiredColorMessage(retired)} Remova este item para enviar o pedido.` : undefined;
+  };
+  const unavailableItem = cart.items.find((item) => unavailableReason(item));
   const giftItem = voucher ? (sculptures.find((i) => i.id === voucherItemId) ?? sculptures[0]) : undefined;
   const voucherIndex = giftItem ? cart.items.indexOf(giftItem) : undefined;
   const totals = estimate(cart.items.map((i) => i.options), undefined, undefined, { voucherIndex });
@@ -350,8 +361,13 @@ export function CartView() {
       setFailure({ message: "Remova do carrinho os itens com a prévia expirada.", offerFallback: false });
       return;
     }
-    if (cart.items.some(isUnavailable)) {
-      setFailure({ message: "Os quadros ainda não estão à venda: remova o quadro do carrinho para enviar o pedido.", offerFallback: false });
+    if (unavailableItem) {
+      setFailure({
+        message: unavailableItem.options.productType === "quadro"
+          ? "Os quadros ainda não estão à venda: remova o quadro do carrinho para enviar o pedido."
+          : "Uma escultura do carrinho está numa cor que saiu da loja: remova o item para enviar o pedido.",
+        offerFallback: false,
+      });
       return;
     }
     if (voucher && !giftItem) {
@@ -426,7 +442,7 @@ export function CartView() {
             unitCents={totals.unitCents[index] ?? null}
             gift={index === voucherIndex}
             tag={tagOf(index)}
-            unavailable={isUnavailable(item)}
+            unavailable={unavailableReason(item)}
             onRemove={() => cart.remove(item.id)}
             onGone={markGone}
           />

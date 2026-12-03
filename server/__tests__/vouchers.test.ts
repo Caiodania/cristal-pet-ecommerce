@@ -4,7 +4,7 @@ import type { Ctx } from "../context";
 import { PICKUP, adminCookie, call, makeCtx, readyPreview } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
-const sculpture = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "branco", petName: "Thor" });
+const sculpture = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege", petName: "Thor" });
 
 /** Cada conta usa a sua rede (o limite de prévias por rede tem teste próprio). */
 let nets = 0;
@@ -99,7 +99,7 @@ describe("vouchers: no pedido", () => {
     assert.equal(res.body.order.estimateCents, 0);
     assert.equal(res.body.order.voucherCode, voucher.code);
     const [gift] = res.body.order.items;
-    assert.deepEqual([gift.sizeId, gift.poseId, gift.colorId, gift.petName, gift.unitCents], ["mini", "sentado", "branco", "Thor", 0]);
+    assert.deepEqual([gift.sizeId, gift.poseId, gift.colorId, gift.petName, gift.unitCents], ["mini", "sentado", "bege", "Thor", 0]);
 
     const cookie = await adminCookie(ctx);
     const [listed] = (await call(ctx, "GET", "/api/admin/vouchers", { cookie })).body.vouchers;

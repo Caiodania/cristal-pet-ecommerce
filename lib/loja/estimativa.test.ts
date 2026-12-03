@@ -18,6 +18,7 @@ const priced: Catalog = {
     { id: "c", label: "C", description: "", priceDeltaCents: null },
   ],
   colors: [{ id: "x", label: "X", description: "", swatch: "#000000", finish: "fosco", filament: "PLA X" }],
+  retiredColors: [{ id: "velha", label: "Velha", description: "", swatch: "#ffffff", finish: "fosco", filament: "PLA V" }],
   voucherSize: { id: "mini", label: "Mini", cm: 5 },
   secondPieceDiscountPct: null,
   installments: null,
@@ -45,9 +46,9 @@ describe("priceItem", () => {
   });
 
   it("o catálogo da loja: R$ 199 / 240 / 299 por tamanho, o mesmo para qualquer tipo e cor", () => {
-    const real = (sizeId: string, poseId: string, colorId = "branco") => priceItem({ sizeId, poseId, colorId });
+    const real = (sizeId: string, poseId: string, colorId = "bege") => priceItem({ sizeId, poseId, colorId });
     assert.deepEqual(real("pequena", "sentado"), { ok: true, unitCents: 19900 });
-    assert.deepEqual(real("media", "busto", "preto"), { ok: true, unitCents: 24000 });
+    assert.deepEqual(real("media", "busto", "cafe"), { ok: true, unitCents: 24000 });
     assert.deepEqual(real("grande", "na-pose", "marrom"), { ok: true, unitCents: 29900 });
   });
 });
@@ -82,7 +83,7 @@ describe("estimate", () => {
   });
 
   it("a loja: leve 2 esculturas e a 2ª sai com 10% (R$ 299 + R$ 199 → R$ 478,10)", () => {
-    const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "branco" });
+    const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege" });
     const result = estimate([real("grande"), real("pequena")]);
     assert.equal(result.discountCents, 1990);
     assert.deepEqual(result.discountedIndexes, [1]);
@@ -92,7 +93,7 @@ describe("estimate", () => {
   });
 
   it("a loja: com 3 esculturas, os 10% valem para todas a partir da 2ª", () => {
-    const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "branco" });
+    const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege" });
     const result = estimate([real("pequena"), real("grande"), real("media")]);
     assert.deepEqual(result.discountedIndexes.sort(), [0, 2]);
     assert.equal(result.discountCents, 1990 + 2400);
@@ -101,6 +102,9 @@ describe("estimate", () => {
 
   it("lança erro para item inválido (o servidor valida antes)", () => {
     assert.throws(() => estimate([item("zzz")], priced), /Tamanho inválido/);
+    assert.throws(() => estimate([{ sizeId: "p", poseId: "a", colorId: "roxo" }], priced), /Cor inválida/);
+    // a cor que saiu da loja ainda tem preço: o carrinho antigo mostra o valor e o aviso
+    assert.deepEqual(priceItem({ sizeId: "p", poseId: "a", colorId: "velha" }, priced), { ok: true, unitCents: 10000 });
   });
 });
 
@@ -136,7 +140,7 @@ describe("voucher (uma escultura de 10 cm de presente)", () => {
 
   it("o tamanho Mini (do voucher) não é vendido: não tem preço próprio", () => {
     assert.equal(priceItem(item("mini"), priced).ok, false);
-    assert.equal(priceItem({ sizeId: "mini", poseId: "sentado", colorId: "branco" }).ok, false);
+    assert.equal(priceItem({ sizeId: "mini", poseId: "sentado", colorId: "bege" }).ok, false);
   });
 });
 

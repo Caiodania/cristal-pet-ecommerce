@@ -15,12 +15,14 @@
 // está em inglês. Ao afinar, mude PROMPT_VERSION: ela identifica qual versão
 // gerou cada prévia.
 
-import { catalog, type Color } from "../../content/estatua";
+import type { Color } from "../../content/estatua";
 import { relativeLuminance } from "../../lib/loja/cores";
+import { colorOf } from "../../lib/loja/produtos";
 import type { PortraitOptions, StatueOptions } from "./types";
 
 // v5 (02/12/2026): o nome na base em serifa forte, igual à fonte gravada no arquivo 3D (PT Serif Bold)
-export const PROMPT_VERSION = "estatua-v5";
+// v6 (02/12/2026): só os filamentos que o dono tem (sem branco e preto; entra o Marrom da Voolt3D)
+export const PROMPT_VERSION = "estatua-v6";
 export const PORTRAIT_PROMPT_VERSION = "quadro-v1";
 
 /**
@@ -29,11 +31,10 @@ export const PORTRAIT_PROMPT_VERSION = "quadro-v1";
  * aqui fica só o nome da cor, em palavras que o modelo entende.
  */
 export const PROMPT_COLORS: Record<string, string> = {
-  branco: "clean bright white", // PLA branco comum
-  bege: "pale fossil beige, a warm stone-khaki cream with a velvety touch", // PLA Premium Fóssil Velvet
-  marrom: "golden caramel, a warm honey-ochre tan", // PLA Matte Caramelo
-  cinza: "medium neutral gray, like smooth concrete", // PLA Matte Cinza
-  preto: "true jet black", // PLA preto comum
+  bege: "pale fossil beige, a warm stone-khaki cream with a velvety touch", // PLA Premium Fóssil Velvet (Voolt3D)
+  marrom: "golden caramel, a warm honey-ochre tan", // PLA Matte Caramelo (Multfila)
+  cafe: "deep coffee brown, a warm dark chocolate tone", // PLA Premium Marrom (Voolt3D)
+  cinza: "medium neutral gray, like smooth concrete", // PLA Matte Cinza (Multfila)
 };
 
 const PROMPT_FINISHES: Record<Color["finish"], string> = {
@@ -41,14 +42,19 @@ const PROMPT_FINISHES: Record<Color["finish"], string> = {
   acetinado: "a satin finish: a soft, subtle sheen, never glossy",
 };
 
-/** A cor exata do filamento: nome, hex, acabamento e, no preto, a luz que não esconde o relevo. */
+/**
+ * Filamento escuro (o Marrom): abaixo desta luminância o prompt pede uma luz que
+ * mostre o relevo do pelo, que senão some na foto.
+ */
+export const DARK_FILAMENT_LUMINANCE = 0.12;
+
+/** A cor exata do filamento: nome, hex, acabamento e, no filamento escuro, a luz que não esconde o relevo. */
 export function describeMaterial(colorId: string, colorLabel: string): string {
-  const color = catalog.colors.find((c) => c.id === colorId);
+  const color = colorOf(colorId);
   const name = PROMPT_COLORS[colorId] ?? colorLabel.toLowerCase();
   const hex = color ? ` (hex ${color.swatch.toUpperCase()})` : "";
   const text = `${name}${hex}, with ${PROMPT_FINISHES[color?.finish ?? "fosco"]}`;
-  // filamento quase preto: sem essa luz, o relevo do pelo some na foto
-  return color && relativeLuminance(color.swatch) < 0.05
+  return color && relativeLuminance(color.swatch) < DARK_FILAMENT_LUMINANCE
     ? `${text}. Light it so soft highlights along the sculpted fur and edges keep every detail readable`
     : text;
 }

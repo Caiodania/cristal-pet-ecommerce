@@ -24,7 +24,7 @@ const legend = "mb-3 font-display text-lg font-extrabold";
 export function Playground() {
   const [sizeId, setSizeId] = useState("media");
   const [poseId, setPoseId] = useState("sentado");
-  const [colorId, setColorId] = useState("branco");
+  const [colorId, setColorId] = useState(catalog.colors[0].id);
 
   const color = catalog.colors.find((c) => c.id === colorId) ?? catalog.colors[0];
   const size = catalog.sizes.find((s) => s.id === sizeId) ?? catalog.sizes[0];

@@ -479,8 +479,8 @@ describe("pagamento: Mercado Pago", () => {
   it("com desconto (ou presente do voucher) vai uma linha só, com o total exato", () => {
     const base = { id: "o1", code: "CP-AAAAAA", items: [] } as never as Parameters<typeof checkoutItems>[0];
     const items = [
-      { id: "i1", sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Thor", unitCents: 24000 },
-      { id: "i2", sizeId: "media", poseId: "sentado", colorId: "preto", petName: "Luna", unitCents: 24000 },
+      { id: "i1", sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Thor", unitCents: 24000 },
+      { id: "i2", sizeId: "media", poseId: "sentado", colorId: "cafe", petName: "Luna", unitCents: 24000 },
     ] as never as Parameters<typeof checkoutItems>[0]["items"];
     const plain = checkoutItems({ ...base, items, estimateCents: 48000, discountCents: 0 });
     assert.deepEqual(plain.map((i) => [i.title, i.unitCents]), [["Escultura 3D de Thor", 24000], ["Escultura 3D de Luna", 24000]]);
@@ -493,8 +493,8 @@ describe("pagamento: Mercado Pago", () => {
   it("o frete vai como uma linha própria; com desconto, entra na linha única e é citado", () => {
     const base = { id: "o1", code: "CP-AAAAAA", items: [] } as never as Parameters<typeof checkoutItems>[0];
     const items = [
-      { id: "i1", sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Thor", unitCents: 24000 },
-      { id: "i2", sizeId: "media", poseId: "sentado", colorId: "preto", petName: "Luna", unitCents: 24000 },
+      { id: "i1", sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Thor", unitCents: 24000 },
+      { id: "i2", sizeId: "media", poseId: "sentado", colorId: "cafe", petName: "Luna", unitCents: 24000 },
     ] as never as Parameters<typeof checkoutItems>[0]["items"];
     const shipping = { zoneId: "sp", label: "Estado de São Paulo", cents: 2500 };
     const lines = checkoutItems({ ...base, items, shipping, estimateCents: 50500, discountCents: 0 });
@@ -572,7 +572,7 @@ describe("frete pelo site (tabela por CEP)", () => {
 });
 
 describe("pagamento e voucher juntos", () => {
-  const sculpture = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "branco", petName: "Thor" });
+  const sculpture = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege", petName: "Thor" });
 
   async function voucherOrder(ctx: Ctx, sizes: string[], customer: object = PICKUP) {
     const cookie = await adminCookie(ctx);

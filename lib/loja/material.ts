@@ -28,8 +28,8 @@ export const RAMP_STEPS = 64;
  * Tabelas tom da foto → cor do filamento, uma por canal (R, G, B), de 0 a 1.
  * A conta é em luz linear: a cor do filamento vezes a luz que chega na
  * superfície (sombra funda = 10%, tom médio da peça = a própria cor do
- * filamento, luz forte = 130%), mais o brilho do acabamento. Assim o preto
- * continua mostrando o relevo e o branco não estoura.
+ * filamento, luz forte = 130%), mais o brilho do acabamento. Assim a cor
+ * escura continua mostrando o relevo e a clara não estoura.
  */
 export function materialRamp(hex: string, poseId: string, finish: Color["finish"]): number[][] {
   const { shadow, highlight, gamma = 1 } = tones[poseId] ?? tones.sentado;

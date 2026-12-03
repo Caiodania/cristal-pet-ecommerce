@@ -68,6 +68,17 @@ O configurador mostra uma imagem em cada opção, para o cliente ter noção do 
 
 **Tipos atualizados com as imagens do cliente:** Luna deitada em `tipo-na-pose`, Apolo sentado em `tipo-sentado` e busto de Toby em `tipo-busto`. O processamento preserva as fotos completas em WebP 640×800, sem cortar a escultura ou a base. `node scripts/opcoes-ilustrativas.mjs` mantém os tipos já existentes; `nome-exemplo` continua como referência provisória da Mel.
 
+**As cores = os filamentos do dono (02/12/2026).** Os fabricantes (Multfila e Voolt3D) não publicam o hex das cores, então o hex foi medido nas fotos das caixas, com a etiqueta branca como referência de luz. Esse mesmo hex vale na bolinha da cor, na simulação na foto, no texto da IA da prévia e na ficha de produção:
+
+| Cor no site (id) | Filamento | Acabamento | Hex | Como saiu o hex |
+|---|---|---|---|---|
+| Fóssil (`bege`) | PLA Premium Fóssil Velvet (Voolt3D) | fosco | `#c9b590` | medido (20/11) e conferido de novo (02/12) |
+| Caramelo (`marrom`) | PLA Matte Caramelo (Multfila) | fosco | `#bd9a5c` | medido (20/11) e conferido de novo (02/12) |
+| Marrom (`cafe`) | PLA Premium Marrom (Voolt3D) | acetinado | `#69503f` | **estimado**: o filamento só aparece pela janela da caixa roxa, atrás do plástico, e a luz roxa tinge a foto. Claridade medida, tom de marrom corrigido. Confira com uma peça impressa |
+| Cinza (`cinza`) | PLA Matte Cinza (Multfila) | fosco | `#a5a4a0` | medido (20/11) e conferido de novo (02/12) |
+
+Branco e preto **saíram da loja** (o dono não tem esses filamentos): ficam em `retiredColors` só para prévias, carrinhos e pedidos antigos continuarem com nome. Prévia, "gerar outra" e pedido novo nessas cores são recusados com aviso; o carrinho antigo mostra o aviso para remover o item; a ficha de produção de um pedido antigo avisa "cor fora de linha". Para trazer uma cor de volta, mova-a de `retiredColors` para `colors` e devolva a linha dela em `PROMPT_COLORS`. Os ids `bege` e `marrom` são de antes da troca de nomes e não mudam (prévias e pedidos gravados usam esses ids); por isso o Marrom é `cafe`.
+
 **As cores não têm imagem própria.** Na vitrine e nos cartões do passo "Cor", `SculpturePreview` pinta a escultura do tipo escolhido com a cor do filamento, só dentro da máscara da peça e da base (`public/images/opcoes/mascaras/`). O cenário usa sempre a fotografia original, sem filtro. A conta fica em `lib/loja/material.ts`: a cor medida do filamento (`swatch` em `content/estatua.ts`) aparece no tom médio da peça, a sombra escurece, a luz clareia e o acabamento acetinado (PLA comum) brilha um pouco mais que o fosco. Nos cartões pequenos aparece só a peça, ampliada (recorte por tipo no componente).
 
 Ao substituir uma foto de tipo, alinhe novamente sua máscara ao WebP final de 640×800 (o traço de 2,4 px no contorno alarga a máscara para cobrir a borda da cor original), ajuste a faixa de luminosidade do tipo em `lib/loja/material.ts` e o recorte em `SculpturePreview`, e mude o `?v=` da máscara no componente.
@@ -84,4 +95,4 @@ bright out-of-focus living room. Vertical 4:5. No text, no people, no watermark.
 
 `{COR}`: a descrição que a IA da prévia usa para a cor (`describeMaterial` em `server/providers/prompts.ts`, com nome, hex e acabamento do filamento). Para o busto, troque "sitting" por "bust: head, neck and upper chest only, resting on the plinth". Para `tipo-na-pose`, "lying down with front paws forward". Para `nome-exemplo`, "close-up of the plinth's front face with the word NOME in raised embossed bold serif capitals (like PT Serif Bold), a paw visible above".
 
-**Letra do nome:** a mesma em todo lugar. O arquivo 3D grava o nome com a fonte PT Serif Bold (`server/stl/letras.ts`, veja [meshy.md](meshy.md)), e o prompt da prévia (`server/providers/prompts.ts`, versão `estatua-v5`) pede essa mesma serifa forte. Ao gerar imagens novas para a loja, peça a mesma letra.
+**Letra do nome:** a mesma em todo lugar. O arquivo 3D grava o nome com a fonte PT Serif Bold (`server/stl/letras.ts`, veja [meshy.md](meshy.md)), e o prompt da prévia (`server/providers/prompts.ts`, versão `estatua-v6`) pede essa mesma serifa forte. Ao gerar imagens novas para a loja, peça a mesma letra.
