@@ -284,8 +284,15 @@ try {
   step("arquivo 3D (simulado) gerado e gravado no storage", ready.data.status === "ready" && !!ready.data.stlUrl, JSON.stringify(ready.data));
   if (ready.data.stlUrl) {
     const stl = await fetch(ready.data.stlUrl);
-    const text = await stl.text();
-    step("o link assinado do storage baixa o STL", stl.ok && text.startsWith("solid "), `status ${stl.status}`);
+    const bytes = new Uint8Array(await stl.arrayBuffer());
+    // STL binário com o nome gravado: cabeçalho da loja (com a marca escultura=N) e 84 + 50 bytes por triângulo
+    const head = new TextDecoder("latin1").decode(bytes.subarray(0, 80));
+    const triangles = bytes.byteLength >= 84 ? new DataView(bytes.buffer, bytes.byteOffset).getUint32(80, true) : 0;
+    step(
+      "o link assinado do storage baixa o STL (binário, com o nome gravado na base)",
+      stl.ok && head.startsWith("AUmor de Patas") && /escultura=\d+/.test(head) && bytes.byteLength === 84 + triangles * 50 && ready.data.name?.state === "gravado",
+      `status ${stl.status}, ${bytes.byteLength} bytes, cabeçalho "${head.replace(/\0+$/, "").slice(0, 50)}", nome ${JSON.stringify(ready.data.name)}`,
+    );
   }
 
   // 9. sair
