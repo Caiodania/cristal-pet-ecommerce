@@ -7,6 +7,7 @@ import { TextField } from "@/components/ui/Field";
 import { Alert, Loading, StatusBadge, formatDateTime } from "@/components/ui/Status";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { formatCents } from "@/lib/loja/estimativa";
+import { sculptureSpec } from "@/lib/loja/produtos";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABEL,
@@ -174,8 +175,25 @@ export function Dashboard() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={fileUrl(order.thumbUrl)} alt="" className="size-10 rounded-soft object-cover" />
                         )}
-                        <span>
-                          {(order.sculptureCount ?? order.itemCount) > 0 && (
+                        <span className="grid gap-1">
+                          {/* o que produzir: cor (filamento), tamanho, tipo e o nome da base */}
+                          {(order.items ?? []).filter((i) => i.productType !== "quadro").map((item, k) => {
+                            const spec = sculptureSpec(item);
+                            return (
+                              <span key={k} className="flex items-start gap-2 text-sm">
+                                <span
+                                  aria-hidden="true"
+                                  className="mt-0.5 size-4 shrink-0 rounded-full border border-line"
+                                  style={{ background: spec.swatch }}
+                                />
+                                <span>
+                                  <strong>{spec.colorLabel}</strong> · {spec.sizeLabel} · {spec.poseLabel}
+                                  {spec.name && <span className="block font-semibold tracking-wide">{spec.name}</span>}
+                                </span>
+                              </span>
+                            );
+                          })}
+                          {!order.items?.length && (order.sculptureCount ?? order.itemCount) > 0 && (
                             <span className="block">{order.sculptureCount ?? order.itemCount} {(order.sculptureCount ?? order.itemCount) === 1 ? "escultura" : "esculturas"}</span>
                           )}
                           {order.portraitCount > 0 && <span className="block">{order.portraitCount} {order.portraitCount === 1 ? "quadro" : "quadros"}</span>}

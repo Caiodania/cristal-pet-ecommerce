@@ -19,7 +19,8 @@ import { catalog, type Color } from "../../content/estatua";
 import { relativeLuminance } from "../../lib/loja/cores";
 import type { PortraitOptions, StatueOptions } from "./types";
 
-export const PROMPT_VERSION = "estatua-v4";
+// v5 (02/12/2026): o nome na base em serifa forte, igual à fonte gravada no arquivo 3D (PT Serif Bold)
+export const PROMPT_VERSION = "estatua-v5";
 export const PORTRAIT_PROMPT_VERSION = "quadro-v1";
 
 /**
@@ -110,8 +111,10 @@ export function buildStatuePrompt(
     // 5. base e nome (escolha do cliente)
     "It sits on a low octagonal plinth with a flat top and straight vertical sides, made of the same material and color.",
     name
-      ? `The front face of the plinth carries the word "${name}" in raised, embossed serif capital letters, centered, ` +
-        "in the same material and color as the plinth, correctly spelled. No other text anywhere in the image."
+      ? `The front face of the plinth carries the word "${name}" in raised, embossed capital letters, centered, ` +
+        "in the same material and color as the plinth, correctly spelled. The lettering is a bold classic book serif " +
+        "typeface like PT Serif Bold: sturdy strokes, short bracketed serifs, no thin hairlines, never script, italic " +
+        "or decorative letters. No other text anywhere in the image."
       : "The plinth is plain, with no text anywhere in the image.",
 
     // 6. cena e enquadramento

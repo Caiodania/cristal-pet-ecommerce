@@ -306,8 +306,40 @@ export type OrderDto = {
   canPay: boolean;
 };
 
+/** Em que face da base o nome do pet vai gravado no arquivo 3D. */
+export type NameSide = "frente" | "lateral-esq" | "lateral-dir" | "tras";
+
+export const NAME_SIDES: readonly NameSide[] = ["frente", "lateral-esq", "lateral-dir", "tras"];
+
+export const NAME_SIDE_LABEL: Record<NameSide, string> = {
+  frente: "Na frente (para onde o pet olha)",
+  "lateral-esq": "Na lateral, com a cabeça do pet à esquerda",
+  "lateral-dir": "Na lateral, com a cabeça do pet à direita",
+  tras: "Atrás",
+};
+
+/**
+ * O nome na base do arquivo 3D. gravado: está no STL; manual: não deu para
+ * gravar (o dono acrescenta no fatiador); nenhum: o dono tirou; pendente:
+ * arquivo gerado antes da gravação automática.
+ */
+export type ModelNameDto = {
+  /** O nome como sai na base (maiúsculas). */
+  text: string;
+  state: "gravado" | "manual" | "nenhum" | "pendente";
+  side?: NameSide;
+  /** Altura das letras, em mm. */
+  letterMm?: number;
+  /** Por que não deu para gravar (estado manual). */
+  problem?: string;
+  /** Letras que a fonte não tem e ficaram de fora. */
+  dropped?: string[];
+};
+
 export type ModelDto = {
   status: ModelStatus;
+  /** O nome do pet na base (só para escultura com nome e arquivo pronto). */
+  name?: ModelNameDto;
   errorMessage?: string;
   /** Andamento de 0 a 100 enquanto gera, quando o provedor informa. */
   progress?: number;
@@ -315,9 +347,8 @@ export type ModelDto = {
   provider?: string;
   /** Custo acumulado em centavos (todas as tentativas). */
   costCents?: number;
-  /** Links temporários dos arquivos, quando prontos (só no painel do dono). */
+  /** Link temporário do STL, quando pronto (só no painel do dono). */
   stlUrl?: string;
-  glbUrl?: string;
 };
 
 export type AdminOrderItemDto = OrderItemDto & {
@@ -357,6 +388,8 @@ export type AdminOrderSummaryDto = {
   cityState?: string;
   deliveryMethod?: DeliveryMethod;
   itemCount: number;
+  /** As escolhas de cada item (cor, tamanho, tipo, nome): a lista mostra o que produzir. */
+  items: ItemConfig[];
   sculptureCount: number;
   portraitCount: number;
   /** Quantos itens já têm o arquivo 3D pronto (e quantos estão sendo gerados agora). */

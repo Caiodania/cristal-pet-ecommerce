@@ -44,5 +44,50 @@ export function productDetails(config: ItemConfig): string {
   ].join(" · ");
 }
 
+/** O que a oficina precisa para produzir uma escultura (ficha de produção do painel). */
+export type SculptureSpec = {
+  /** O nome como vai na base, em maiúsculas (vazio = sem nome). */
+  name: string;
+  colorLabel: string;
+  /** O carretel: tipo, linha e marca. */
+  filament?: string;
+  finish?: "fosco" | "acetinado";
+  swatch?: string;
+  sizeLabel: string;
+  heightCm: number | null;
+  poseLabel: string;
+  /** A escultura de presente do voucher (Mini). */
+  gift: boolean;
+};
+
+export function sculptureSpec(config: ItemConfig): SculptureSpec {
+  const color = catalog.colors.find((c) => c.id === config.colorId);
+  const size = sculptureSize(config.sizeId);
+  return {
+    name: (config.petName ?? "").replace(/\s+/g, " ").trim().toUpperCase(),
+    colorLabel: color?.label ?? config.colorId ?? "—",
+    filament: color?.filament,
+    finish: color?.finish,
+    swatch: color?.swatch,
+    sizeLabel: size?.label ?? config.sizeId,
+    heightCm: size?.cm ?? null,
+    poseLabel: catalog.poses.find((p) => p.id === config.poseId)?.label ?? config.poseId ?? "—",
+    gift: isVoucherGift(config),
+  };
+}
+
+/** A ficha em texto puro, para copiar (WhatsApp, bloco de notas, etiqueta da peça). */
+export function sculptureSpecText(spec: SculptureSpec, header: string, notes?: string): string {
+  return [
+    header,
+    `Nome na base: ${spec.name || "sem nome"}`,
+    `Cor: ${spec.colorLabel}${spec.filament ? ` (${spec.filament}${spec.finish ? `, ${spec.finish}` : ""})` : ""}`,
+    `Tamanho: ${spec.sizeLabel}${spec.heightCm && !/cm/.test(spec.sizeLabel) ? `, ${spec.heightCm} cm de altura` : ""}`,
+    `Tipo: ${spec.poseLabel}`,
+    ...(spec.gift ? ["Presente do voucher (sem custo para o cliente)"] : []),
+    ...(notes ? [`Observação do cliente: ${notes}`] : []),
+  ].join("\n");
+}
+
 export const productCatalogVersion = (config: ItemConfig): string =>
   config.productType === "quadro" ? portraitCatalog.version : catalog.version;

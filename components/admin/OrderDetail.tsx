@@ -5,16 +5,18 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { TextAreaField, TextField } from "@/components/ui/Field";
+import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
 import { Lightbox, type LightboxImage } from "@/components/ui/Lightbox";
 import { Alert, Loading, StatusBadge, Timeline, formatDateTime } from "@/components/ui/Status";
 import { DownloadIcon } from "@/components/ui/icons";
-import { isVoucherGift, productDetails, productLabel } from "@/lib/loja/produtos";
+import { isVoucherGift, productDetails, productLabel, sculptureSpec, sculptureSpecText } from "@/lib/loja/produtos";
 import { site } from "@/content/site";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { formatCents } from "@/lib/loja/estimativa";
 import {
   DELIVERY_LABEL,
+  NAME_SIDES,
+  NAME_SIDE_LABEL,
   ORDER_STATUS_LABEL,
   ORDER_TRANSITIONS,
   PAYMENT_STATUS_LABEL,
@@ -24,6 +26,8 @@ import {
   type AdminOrderDto,
   type AdminOrderItemDto,
   type ModelDto,
+  type ModelNameDto,
+  type NameSide,
   type OrderStatus,
 } from "@/lib/loja/tipos";
 import { useConfig } from "@/lib/loja/useConfig";
@@ -52,6 +56,206 @@ function shippingText(order: AdminOrderDto): string {
   if (order.deliveryMethod === "retirada") lines.push("Retirada com a loja (sem envio)");
   else if (order.address) lines.push(formatAddress(order.address));
   return lines.join("\n");
+}
+
+// ───────── Ficha de produção de uma escultura ─────────
+
+/**
+ * O que a oficina precisa saber para produzir a peça, em destaque: a cor (com o
+ * carretel certo), o tamanho, o tipo e o nome da base. Dá para copiar em texto.
+ */
+function ProductionSheet({
+  code,
+  position,
+  item,
+  notes,
+  voucherCode,
+}: {
+  code: string;
+  position: string;
+  item: AdminOrderItemDto;
+  notes?: string;
+  voucherCode?: string;
+}) {
+  const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
+  const spec = sculptureSpec(item);
+  const height = spec.heightCm && !/cm/.test(spec.sizeLabel) ? ` · ${spec.heightCm} cm de altura` : "";
+  const text = sculptureSpecText(spec, `Pedido ${code} · ${position}`, notes);
+
+  async function copyText() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopy("done");
+    } catch {
+      setCopy("failed");
+    }
+  }
+
+  const label = "text-xs font-semibold uppercase tracking-wide text-ink-soft";
+  return (
+    <section aria-label={`Ficha de produção: ${position}`} className="grid gap-4 rounded-soft border-2 border-navy/20 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-semibold">Ficha de produção</h4>
+        <Button size="sm" variant="secondary" onClick={() => void copyText()}>
+          Copiar ficha
+        </Button>
+      </div>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <div className="flex items-center gap-3 sm:col-span-2">
+          <span
+            aria-hidden="true"
+            className="size-11 shrink-0 rounded-full border border-line shadow-soft"
+            style={{ background: spec.swatch }}
+          />
+          <div className="grid">
+            <dt className={label}>Cor do filamento</dt>
+            <dd className="text-xl font-extrabold">
+              {spec.colorLabel}
+              {spec.finish && <span className="text-base font-normal text-ink-soft"> · {spec.finish}</span>}
+            </dd>
+            {spec.filament && <dd className="text-sm text-ink-soft">{spec.filament}</dd>}
+          </div>
+        </div>
+        <div className="grid">
+          <dt className={label}>Nome na base</dt>
+          <dd className="text-xl font-extrabold tracking-wide">{spec.name || <span className="font-normal text-ink-soft">Sem nome</span>}</dd>
+        </div>
+        <div className="grid">
+          <dt className={label}>Tamanho</dt>
+          <dd className="font-semibold">
+            {spec.sizeLabel}
+            {height}
+          </dd>
+        </div>
+        <div className="grid">
+          <dt className={label}>Tipo</dt>
+          <dd className="font-semibold">{spec.poseLabel}</dd>
+        </div>
+        {spec.gift && (
+          <div className="grid">
+            <dt className={label}>Presente</dt>
+            <dd className="font-semibold">Voucher{voucherCode ? ` ${voucherCode}` : ""} (sem custo para o cliente)</dd>
+          </div>
+        )}
+        {notes && (
+          <div className="grid sm:col-span-2">
+            <dt className={label}>Observação do cliente</dt>
+            <dd>{notes}</dd>
+          </div>
+        )}
+      </dl>
+      <p role="status" className="text-sm font-semibold text-navy empty:hidden">
+        {copy === "done" && "Ficha copiada."}
+        {copy === "failed" && "Não deu para copiar: selecione o texto e copie manualmente."}
+      </p>
+    </section>
+  );
+}
+
+// ───────── O nome do pet na base do arquivo 3D ─────────
+
+/**
+ * O Meshy não reproduz letras, então o servidor grava o nome na base do STL.
+ * Aqui o dono vê onde ficou e pode trocar de lado ou tirar, sem custo.
+ */
+function NameOnBase({
+  orderId,
+  itemId,
+  name,
+  canceled,
+  onModel,
+}: {
+  orderId: string;
+  itemId: string;
+  name: ModelNameDto;
+  canceled: boolean;
+  onModel: (itemId: string, model: ModelDto) => void;
+}) {
+  const current: NameSide | "nenhum" | undefined = name.state === "nenhum" ? "nenhum" : name.side;
+  const [choice, setChoice] = useState<NameSide | "nenhum">(current ?? "frente");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [done, setDone] = useState(false);
+
+  async function apply(side: NameSide | "nenhum" | "auto") {
+    setBusy(true);
+    setError(undefined);
+    setDone(false);
+    try {
+      const model = await api.admin.setModelName(orderId, itemId, side);
+      onModel(itemId, model);
+      if (model.name?.side) setChoice(model.name.side);
+      setDone(true);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Não deu para gravar o nome. Tente de novo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const mm = (value: number) => String(value).replace(".", ",");
+  return (
+    <div className="grid gap-3 rounded-soft bg-white p-3 text-sm">
+      <p>
+        <span className="font-semibold">Nome na base: </span>
+        <span className="font-extrabold tracking-wide">{name.text}</span>
+      </p>
+      {name.state === "gravado" && name.side && (
+        <p className="text-ink-soft">
+          Gravado em relevo no arquivo: {NAME_SIDE_LABEL[name.side].toLowerCase()}, com letras de {mm(name.letterMm ?? 0)} mm.
+          {name.letterMm !== undefined && name.letterMm < 4 && " Letras pequenas: confira se a sua impressora consegue."}
+        </p>
+      )}
+      {name.dropped?.length ? (
+        <p className="text-ink-soft">Ficou de fora (a fonte não tem): {name.dropped.join(" ")}</p>
+      ) : null}
+      {name.state === "manual" && (
+        <Alert tone="info">
+          O nome não foi gravado no arquivo. {name.problem} Escolha outro lado abaixo ou acrescente o nome no fatiador
+          (ferramenta de texto).
+        </Alert>
+      )}
+      {name.state === "nenhum" && <p className="text-ink-soft">Você tirou o nome deste arquivo.</p>}
+      {name.state === "pendente" ? (
+        <div className="grid gap-2">
+          <p className="text-ink-soft">Este arquivo foi gerado antes da gravação automática: o nome ainda não está nele.</p>
+          {!canceled && (
+            <div>
+              <Button size="sm" onClick={() => void apply("auto")} disabled={busy}>
+                {busy ? "Gravando…" : "Gravar o nome na base"}
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        !canceled && (
+          <div className="flex flex-wrap items-end gap-2">
+            <SelectField
+              label="Onde vai o nome"
+              value={choice}
+              onChange={(e) => setChoice(e.target.value as NameSide | "nenhum")}
+              className="min-w-64"
+            >
+              {NAME_SIDES.map((side) => (
+                <option key={side} value={side}>
+                  {NAME_SIDE_LABEL[side]}
+                </option>
+              ))}
+              <option value="nenhum">Sem nome</option>
+            </SelectField>
+            <Button size="sm" variant="secondary" onClick={() => void apply(choice)} disabled={busy || choice === current}>
+              {busy ? "Gravando…" : "Aplicar"}
+            </Button>
+          </div>
+        )
+      )}
+      <p className="text-ink-soft">Mudar o nome não custa nada: o arquivo é refeito aqui, sem usar o Meshy. Depois baixe o STL de novo.</p>
+      <p role="status" className="font-semibold text-navy empty:hidden">
+        {done && "Pronto: o STL já está com a mudança."}
+      </p>
+      {error && <Alert>{error}</Alert>}
+    </div>
+  );
 }
 
 // ───────── Arquivo de impressão de um item ─────────
@@ -192,14 +396,12 @@ function ModelPanel({
                 Baixar STL (impressão)
               </Button>
             )}
-            {model.glbUrl && (
-              <Button href={fileUrl(model.glbUrl)} size="sm" variant="secondary" icon={<DownloadIcon />} download>
-                Baixar GLB (visualizar)
-              </Button>
-            )}
           </div>
           {demo && (
             <p className="text-sm text-ink-soft">Arquivo de teste (modo demonstração): não é a escultura do pet.</p>
+          )}
+          {model.name && (
+            <NameOnBase orderId={orderId} itemId={item.id} name={model.name} canceled={canceled} onModel={onModel} />
           )}
           <details className="rounded-soft bg-white p-3 text-sm">
             <summary className="cursor-pointer py-2 font-semibold">Antes de imprimir</summary>
@@ -208,9 +410,9 @@ function ModelPanel({
                 Abra o STL no fatiador (Bambu Studio, PrusaSlicer, Cura…) e confira a escala
                 {item.heightCm ? `: a altura deve ficar perto de ${item.heightCm} cm` : ""}.
               </li>
+              {model.name && <li>Confira o nome na base: a grafia e o lado. O fatiador junta as letras e a base numa peça só.</li>}
               <li>Veja se a malha está fechada (sem buracos) e se orelhas, patas e rabo não ficaram finos demais.</li>
               <li>Confira se há uma base plana para apoiar na mesa. Se não houver, adicione uma no fatiador.</li>
-              <li>O GLB serve para girar e conferir o modelo na tela; o STL é o que vai para a impressora.</li>
             </ul>
           </details>
           {!canceled && (
@@ -661,10 +863,20 @@ export function OrderDetail() {
                       </h3>
                       <p className="font-semibold">{isVoucherGift(item) ? "Grátis (voucher)" : formatCents(item.unitCents)}</p>
                     </div>
-                    <p className="text-ink-soft">
-                      {productDetails(item)}
-                      {item.productType !== "quadro" && item.heightCm ? ` · ${item.heightCm} cm de altura` : ""}
-                    </p>
+                    {item.productType === "quadro" ? (
+                      <p className="text-ink-soft">{productDetails(item)}</p>
+                    ) : (
+                      <ProductionSheet
+                        code={order.code}
+                        position={(() => {
+                          const sculptures = order.items.filter((i) => i.productType !== "quadro");
+                          return `escultura ${sculptures.indexOf(item) + 1} de ${sculptures.length}`;
+                        })()}
+                        item={item}
+                        notes={order.notes}
+                        voucherCode={order.voucherCode}
+                      />
+                    )}
 
                     <div className="grid grid-cols-2 gap-3">
                       {[

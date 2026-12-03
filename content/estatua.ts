@@ -47,6 +47,8 @@ export type Color = {
    * comum, com um leve brilho). Muda o brilho na simulação e o texto da IA.
    */
   finish: "fosco" | "acetinado";
+  /** O carretel na oficina (tipo, linha e marca): sai na ficha de produção do painel. */
+  filament: string;
   /** Selo opcional no cartão ("Mais vendida"…). Só use com dado real de venda. */
   badge?: string;
 };
@@ -131,16 +133,11 @@ export const catalog: Catalog = {
   // Os ids "bege" e "marrom" são de antes da troca: prévias, carrinhos e pedidos
   // já gravados usam esses ids, por isso não mudam.
   colors: [
-    // PLA branco comum
-    { id: "branco", label: "Branco", finish: "acetinado", description: "Branco puro, com um leve brilho que realça cada detalhe do pelo.", swatch: "#f2f2ef" },
-    // PLA Premium Fóssil Velvet (Voolt3D)
-    { id: "bege", label: "Fóssil", finish: "fosco", description: "Bege-pedra aveludado e fosco, quente e acolhedor.", swatch: "#c9b590" },
-    // PLA Matte Caramelo (Multfila)
-    { id: "marrom", label: "Caramelo", finish: "fosco", description: "Caramelo dourado e fosco, um tom de mel.", swatch: "#bd9a5c" },
-    // PLA Matte Cinza (Multfila)
-    { id: "cinza", label: "Cinza", finish: "fosco", description: "Cinza fosco de tom médio, discreto e moderno.", swatch: "#a5a4a0" },
-    // PLA preto comum
-    { id: "preto", label: "Preto", finish: "acetinado", description: "Preto clássico, com um leve brilho e muito contraste.", swatch: "#232325" },
+    { id: "branco", label: "Branco", finish: "acetinado", filament: "PLA branco", description: "Branco puro, com um leve brilho que realça cada detalhe do pelo.", swatch: "#f2f2ef" },
+    { id: "bege", label: "Fóssil", finish: "fosco", filament: "PLA Premium Fóssil Velvet (Voolt3D)", description: "Bege-pedra aveludado e fosco, quente e acolhedor.", swatch: "#c9b590" },
+    { id: "marrom", label: "Caramelo", finish: "fosco", filament: "PLA Matte Caramelo (Multfila)", description: "Caramelo dourado e fosco, um tom de mel.", swatch: "#bd9a5c" },
+    { id: "cinza", label: "Cinza", finish: "fosco", filament: "PLA Matte Cinza (Multfila)", description: "Cinza fosco de tom médio, discreto e moderno.", swatch: "#a5a4a0" },
+    { id: "preto", label: "Preto", finish: "acetinado", filament: "PLA preto", description: "Preto clássico, com um leve brilho e muito contraste.", swatch: "#232325" },
   ],
 
   // Presente do voucher (pedido do cliente, 20/11/2026): uma escultura de 10 cm, que não é vendida.

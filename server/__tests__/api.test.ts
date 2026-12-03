@@ -564,9 +564,18 @@ describe("painel do dono", () => {
     const stl = await call(ctx, "GET", done.body.stlUrl);
     assert.equal(stl.status, 200);
     assert.match(stl.headers.get("content-disposition")!, new RegExp(`attachment; filename="${code}-Thor\\.stl"`));
-    const text = await stl.raw.text();
-    assert.ok(text.startsWith("solid "));
-    assert.ok(text.includes("facet normal"));
+    // STL binário com o nome do pet gravado na frente da base
+    const bytes = new Uint8Array(await stl.raw.arrayBuffer());
+    const head = new TextDecoder("latin1").decode(bytes.subarray(0, 80));
+    assert.ok(head.startsWith("AUmor de Patas"));
+    assert.match(head, /escultura=\d+/);
+    assert.equal(bytes.byteLength, 84 + new DataView(bytes.buffer).getUint32(80, true) * 50);
+    assert.deepEqual(
+      { text: done.body.name.text, state: done.body.name.state, side: done.body.name.side },
+      { text: "THOR", state: "gravado", side: "frente" },
+    );
+    assert.ok(done.body.name.letterMm >= 3);
+    assert.equal(done.body.glbUrl, undefined);
 
     // o custo e o andamento aparecem no detalhe; o cliente NÃO vê notas internas
     const after = (await call(ctx, "GET", `/api/admin/orders/${order.id}`, { cookie })).body;

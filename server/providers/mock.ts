@@ -72,49 +72,41 @@ ${royal ? '<path d="M195 790L240 610Q400 530 560 610L605 790Z" fill="#913a46"/><
 </svg>`;
 }
 
-// ───────── STL de teste: base cilíndrica + dois "gomos" esféricos ─────────
+// ───────── STL de teste: base octogonal + dois "gomos" esféricos ─────────
+// Binário, em milímetros, Z para cima e a frente em -Y, como o STL do Meshy depois
+// do ajuste de escala: assim o nome é gravado na base também na demonstração.
 
 type V3 = [number, number, number];
 
-function stlText(triangles: [V3, V3, V3][]): string {
-  const lines = ["solid cristal_mock"];
-  for (const [a, b, c] of triangles) {
+function stlBinary(triangles: [V3, V3, V3][]): Uint8Array {
+  const out = new Uint8Array(84 + triangles.length * 50);
+  const view = new DataView(out.buffer);
+  out.set(new TextEncoder().encode("AUmor de Patas - STL de teste (demonstracao), Z para cima"));
+  view.setUint32(80, triangles.length, true);
+  triangles.forEach(([a, b, c], t) => {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     const len = Math.hypot(n[0], n[1], n[2]) || 1;
-    n = n.map((x) => x / len);
-    lines.push(
-      `  facet normal ${n[0].toFixed(6)} ${n[1].toFixed(6)} ${n[2].toFixed(6)}`,
-      "    outer loop",
-      ...[a, b, c].map((p) => `      vertex ${p[0].toFixed(4)} ${p[1].toFixed(4)} ${p[2].toFixed(4)}`),
-      "    endloop",
-      "  endfacet",
-    );
-  }
-  lines.push("endsolid cristal_mock");
-  return lines.join("\n") + "\n";
+    [...n.map((x) => x / len), ...a, ...b, ...c].forEach((x, k) => view.setFloat32(84 + t * 50 + k * 4, x, true));
+  });
+  return out;
 }
 
-function mockStl(heightMm: number | null): string {
+function mockStl(heightMm: number | null): Uint8Array {
   const H = heightMm ?? 100;
   const tris: [V3, V3, V3][] = [];
-  const seg = 28;
 
-  // base: cilindro fechado
-  const r = H * 0.32;
-  const h = H * 0.07;
-  for (let i = 0; i < seg; i++) {
-    const a0 = (i / seg) * Math.PI * 2;
-    const a1 = ((i + 1) / seg) * Math.PI * 2;
-    const p0: V3 = [r * Math.cos(a0), r * Math.sin(a0), 0];
-    const p1: V3 = [r * Math.cos(a1), r * Math.sin(a1), 0];
-    const q0: V3 = [p0[0], p0[1], h];
-    const q1: V3 = [p1[0], p1[1], h];
+  // base: prisma octogonal fechado (contorno no sentido anti-horário visto de cima)
+  const a = H * 0.32, c = H * 0.1, h = H * 0.12;
+  const ring: [number, number][] = [[-a + c, -a], [a - c, -a], [a, -a + c], [a, a - c], [a - c, a], [-a + c, a], [-a, a - c], [-a, -a + c]];
+  ring.forEach(([x0, y0], i) => {
+    const [x1, y1] = ring[(i + 1) % ring.length];
+    const p0: V3 = [x0, y0, 0], p1: V3 = [x1, y1, 0], q0: V3 = [x0, y0, h], q1: V3 = [x1, y1, h];
     tris.push([p0, p1, q1], [p0, q1, q0]); // lateral
     tris.push([[0, 0, 0], p1, p0]); // fundo
     tris.push([[0, 0, h], q0, q1]); // topo
-  }
+  });
 
   // esfera genérica (fechada)
   const sphere = (radius: number, cz: number) => {
@@ -138,7 +130,7 @@ function mockStl(heightMm: number | null): string {
   };
   sphere(H * 0.26, h + H * 0.26 - 1); // "corpo"
   sphere(H * 0.17, h + H * 0.26 * 2 + H * 0.17 - 3); // "cabeça"
-  return stlText(tris);
+  return stlBinary(tris);
 }
 
 // ───────── Provedores ─────────
@@ -214,7 +206,7 @@ export function createMockModelProvider(delayMs: number): PrintModelProvider {
       }
       return {
         status: "succeeded",
-        stl: { bytes: new TextEncoder().encode(mockStl(job.h)), contentType: "model/stl" },
+        stl: { bytes: mockStl(job.h), contentType: "model/stl" },
         costCents: 0,
       };
     },

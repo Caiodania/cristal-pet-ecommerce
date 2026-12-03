@@ -268,6 +268,101 @@ describe("arquivo 3D no painel (pronto para o Meshy)", () => {
     assert.ok(!JSON.stringify(customer.body).includes("interno"));
   });
 
+  describe("nome na base", () => {
+    const nameUrl = (orderId: string, itemId: string) => `${modelUrl(orderId, itemId)}/name`;
+    const download = async (ctx: Ctx, url: string) => new Uint8Array(await (await call(ctx, "GET", url, { anonymous: true })).raw.arrayBuffer());
+    const triangleCount = (stl: Uint8Array) => new DataView(stl.buffer).getUint32(80, true);
+
+    async function ready() {
+      const s = await setup();
+      await call(s.ctx, "POST", modelUrl(s.orderId, s.itemId), { cookie: s.cookie, json: {} });
+      const done = await call(s.ctx, "GET", modelUrl(s.orderId, s.itemId), { cookie: s.cookie });
+      assert.equal(done.body.name.state, "gravado");
+      const order = await s.ctx.store.getOrderById(s.orderId);
+      const preview = (await s.ctx.store.getPreviewById(order!.items[0].previewId))!;
+      return { ...s, done: done.body, preview };
+    }
+
+    it("o dono troca o nome de lado e tira o nome, sem gerar de novo (e sem custo)", async () => {
+      const { ctx, cookie, orderId, itemId, done, preview } = await ready();
+      const first = await download(ctx, done.stlUrl);
+      let submits = 0;
+      const real = ctx.providers.model;
+      ctx.providers.model = { ...real, submit: async (input) => { submits++; return real.submit(input); } };
+
+      const side = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "lateral-esq" } });
+      assert.equal(side.status, 200, JSON.stringify(side.body));
+      assert.equal(side.body.status, "ready");
+      assert.deepEqual([side.body.name.state, side.body.name.side], ["gravado", "lateral-esq"]);
+      const moved = await download(ctx, side.body.stlUrl);
+      assert.match(new TextDecoder("latin1").decode(moved.subarray(0, 80)), /escultura=\d+/);
+      // o arquivo antigo deixou de existir
+      assert.equal(await ctx.files.get(preview.stlPath!), null);
+
+      const none = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "nenhum" } });
+      assert.equal(none.body.name.state, "nenhum");
+      const plain = await download(ctx, none.body.stlUrl);
+      assert.ok(triangleCount(plain) < triangleCount(first));
+      assert.equal(plain.byteLength, 84 + triangleCount(plain) * 50);
+
+      const back = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "auto" } });
+      assert.deepEqual([back.body.name.state, back.body.name.side], ["gravado", "frente"]);
+      assert.equal(triangleCount(await download(ctx, back.body.stlUrl)), triangleCount(first));
+      assert.equal(submits, 0);
+
+      const admin = await call(ctx, "GET", `/api/admin/orders/${orderId}`, { cookie });
+      assert.ok(admin.body.timeline.some((e: { note?: string }) => e.note?.includes("Nome tirado da base")));
+    });
+
+    it("arquivo gerado antes da gravação do nome: aparece como pendente e o dono grava", async () => {
+      const { ctx, cookie, orderId, itemId, preview } = await ready();
+      // como os arquivos já gerados antes desta versão: STL sem nome, no caminho simples
+      const { withoutName } = await import("../stl/nome-na-base");
+      const current = (await ctx.files.get(preview.stlPath!))!;
+      await ctx.files.put(`models/${preview.id}.stl`, withoutName(current.bytes), "model/stl");
+      await ctx.store.updatePreview(preview.publicId, { stlPath: `models/${preview.id}.stl` });
+
+      const before = await call(ctx, "GET", modelUrl(orderId, itemId), { cookie });
+      assert.deepEqual(before.body.name, { text: "THOR", state: "pendente" });
+      const after = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "auto" } });
+      assert.equal(after.body.name.state, "gravado");
+    });
+
+    it("lado sem face reta: avisa e não mexe no arquivo; no automático, fica para o fatiador", async () => {
+      const { ctx, cookie, orderId, itemId, preview } = await ready();
+      // um arquivo sem base reta (uma "bola"): nenhum lado serve
+      const blob = new Uint8Array(84 + 4 * 50);
+      const view = new DataView(blob.buffer);
+      view.setUint32(80, 4, true);
+      const tetra = [[0, 0, 0], [40, 0, 0], [0, 40, 0], [0, 0, 40]];
+      [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].forEach((tri, t) =>
+        tri.forEach((p, k) => tetra[p].forEach((x, a) => view.setFloat32(84 + t * 50 + 12 + k * 12 + a * 4, x, true))));
+      await ctx.files.put(preview.stlPath!, blob, "model/stl");
+
+      const refused = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "frente" } });
+      assert.equal(refused.status, 409);
+      assert.equal(refused.body.error.code, "name_not_placed");
+      assert.equal((await ctx.store.getPreviewById(preview.id))!.stlPath, preview.stlPath);
+
+      const manual = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "auto" } });
+      assert.equal(manual.status, 200);
+      assert.equal(manual.body.name.state, "manual");
+      assert.match(manual.body.name.problem, /base/);
+    });
+
+    it("pedido errado: lado inválido 400, arquivo ainda não pronto 409, só o dono", async () => {
+      const { ctx, cookie, orderId, itemId } = await setup({ slow: true });
+      const invalid = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "diagonal" } });
+      assert.equal(invalid.status, 400);
+      assert.equal(invalid.body.error.code, "invalid_side");
+      const early = await call(ctx, "POST", nameUrl(orderId, itemId), { cookie, json: { side: "frente" } });
+      assert.equal(early.status, 409);
+      assert.equal(early.body.error.code, "model_not_ready");
+      const stranger = await call(ctx, "POST", nameUrl(orderId, itemId), { as: "ana@exemplo.com", json: { side: "frente" } });
+      assert.equal(stranger.status, 404);
+    });
+  });
+
   it("a lista do painel mostra quantos arquivos 3D já estão prontos ou sendo gerados", async () => {
     const { ctx, cookie, orderId, itemId, code } = await setup({ slow: true });
     const row = async () => (await call(ctx, "GET", `/api/admin/orders?q=${code}`, { cookie })).body.orders[0];

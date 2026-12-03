@@ -18,6 +18,7 @@ import type {
   ItemConfig,
   ModelDto,
   MyOrderDto,
+  NameSide,
   OrderDto,
   OrderStatus,
   PreviewDto,
@@ -172,6 +173,9 @@ export const api = {
       request<ModelDto>("POST", `/api/admin/orders/${id}/items/${itemId}/model`, { json: opts }),
     model: (id: string, itemId: string) =>
       request<ModelDto>("GET", `/api/admin/orders/${id}/items/${itemId}/model`),
+    /** Grava o nome do pet em outro lado da base, tira, ou grava num arquivo antigo (não usa o Meshy). */
+    setModelName: (id: string, itemId: string, side: NameSide | "auto" | "nenhum") =>
+      request<ModelDto>("POST", `/api/admin/orders/${id}/items/${itemId}/model/name`, { json: { side } }),
     vouchers: (params: { q?: string; status?: VoucherFilter; page?: number }) =>
       request<{ vouchers: AdminVoucherDto[]; total: number; pageSize: number; counts: Record<VoucherFilter, number> }>(
         "GET",

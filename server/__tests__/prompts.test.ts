@@ -48,6 +48,8 @@ describe("prompt da prévia: o que o cliente escolheu vira instrução", () => {
     assert.match(prompt, /Bust: only the head/);
     assert.match(prompt, /the word "THOR"/);
     assert.match(prompt, /octagonal plinth/);
+    // a mesma letra da gravação no arquivo 3D (server/stl/letras.ts)
+    assert.match(prompt, /bold classic book serif typeface like PT Serif Bold/);
   });
 
   it("sem nome, a base fica lisa e o modelo é instruído a não escrever nada", () => {

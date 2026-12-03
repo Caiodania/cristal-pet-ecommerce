@@ -264,6 +264,7 @@ export async function listOrders(
         cityState: o.shippingAddress ? `${o.shippingAddress.city} - ${o.shippingAddress.state}` : undefined,
         deliveryMethod: o.deliveryMethod,
         itemCount: o.items.length,
+        items: o.items.map(itemConfigOf),
         sculptureCount: o.items.filter((i) => i.productType !== "quadro").length,
         portraitCount: o.items.filter((i) => i.productType === "quadro").length,
         modelsReady: previews.filter((p) => p?.options.productType !== "quadro" && p?.modelStatus === "ready").length,

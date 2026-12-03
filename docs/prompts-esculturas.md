@@ -22,7 +22,9 @@ real proportions, face, ears, muzzle, tail and coat length, with the fur
 sculpted in fine detail as carved relief. Remove any accessories (no bow, no
 hat, no bandana, no collar): only the dog. The sculpture sits centered on a low
 hexagonal plinth in the same off-white resin, with the name "{NOME}" in
-embossed capital letters on the front face of the plinth. {CENA} Soft natural
+embossed capital letters on the front face of the plinth, in a bold classic
+book serif typeface like PT Serif Bold (the same lettering printed on the 3D
+file). {CENA} Soft natural
 window light, shallow depth of field, realistic materials, elegant and calm
 mood. Vertical 4:5 composition, the sculpture fills about 60% of the frame.
 No people, no text other than the name on the plinth, no watermark.
@@ -80,4 +82,6 @@ a single uniform {COR}, on a low octagonal plinth of the same color, in a
 bright out-of-focus living room. Vertical 4:5. No text, no people, no watermark.
 ```
 
-`{COR}`: a descrição que a IA da prévia usa para a cor (`describeMaterial` em `server/providers/prompts.ts`, com nome, hex e acabamento do filamento). Para o busto, troque "sitting" por "bust: head, neck and upper chest only, resting on the plinth". Para `tipo-na-pose`, "lying down with front paws forward". Para `nome-exemplo`, "close-up of the plinth's front face with the word NOME in raised embossed serif capitals, a paw visible above".
+`{COR}`: a descrição que a IA da prévia usa para a cor (`describeMaterial` em `server/providers/prompts.ts`, com nome, hex e acabamento do filamento). Para o busto, troque "sitting" por "bust: head, neck and upper chest only, resting on the plinth". Para `tipo-na-pose`, "lying down with front paws forward". Para `nome-exemplo`, "close-up of the plinth's front face with the word NOME in raised embossed bold serif capitals (like PT Serif Bold), a paw visible above".
+
+**Letra do nome:** a mesma em todo lugar. O arquivo 3D grava o nome com a fonte PT Serif Bold (`server/stl/letras.ts`, veja [meshy.md](meshy.md)), e o prompt da prévia (`server/providers/prompts.ts`, versão `estatua-v5`) pede essa mesma serifa forte. Ao gerar imagens novas para a loja, peça a mesma letra.

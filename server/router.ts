@@ -3,9 +3,11 @@
 // entrada, chama um serviço e devolve JSON. As regras ficam em services/.
 
 import {
+  NAME_SIDES,
   ORDER_STATUSES,
   type AuthResultDto,
   type ConfigDto,
+  type NameSide,
   type OrderStatus,
   type SessionDto,
 } from "../lib/loja/tipos";
@@ -15,7 +17,7 @@ import { getContext, type Ctx } from "./context";
 import { clientIp, errorResponse, HttpError, json, readJson, baseHeaders } from "./http";
 import { allow, refund } from "./ratelimit";
 import { lookupCep } from "./services/cep";
-import { getModel, startModel } from "./services/model";
+import { getModel, setModelName, startModel } from "./services/model";
 import {
   accountDto,
   clearUserCookie,
@@ -550,6 +552,18 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/api\/admin\/orders\/(?<id>[\w-]+)\/items\/(?<itemId>[\w-]+)\/model$/,
     handler: async ({ ctx, params }) => json(await getModel(ctx, params.id, params.itemId)),
+  },
+  {
+    // o nome do pet na base do arquivo 3D: { side: "frente" | "lateral-esq" | "lateral-dir" | "tras" | "auto" | "nenhum" }
+    method: "POST",
+    pattern: /^\/api\/admin\/orders\/(?<id>[\w-]+)\/items\/(?<itemId>[\w-]+)\/model\/name$/,
+    handler: async ({ ctx, req, params }) => {
+      const { side } = requireRecord(await readJson(req));
+      if (typeof side !== "string" || !["auto", "nenhum", ...NAME_SIDES].includes(side)) {
+        throw new HttpError(400, "invalid_side", "Escolha onde vai o nome na base.");
+      }
+      return json(await setModelName(ctx, params.id, params.itemId, side as NameSide | "auto" | "nenhum"));
+    },
   },
 ];
 

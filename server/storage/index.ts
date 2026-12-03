@@ -10,6 +10,8 @@ export interface FileStore {
   readonly kind: "memory" | "supabase";
   put(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
   get(path: string): Promise<{ bytes: Uint8Array; contentType: string } | null>;
+  /** Apaga (arquivo que não existe não é erro). */
+  remove(path: string): Promise<void>;
   /** Link temporário. Com `downloadName`, o navegador baixa o arquivo com esse nome. */
   signedUrl(path: string, ttlSeconds: number, opts?: { downloadName?: string }): Promise<string>;
   /** Só a versão em memória: atende `GET /api/files/:token`. */
@@ -29,6 +31,10 @@ export function createMemoryFileStore(secret: string): FileStore {
     async get(path) {
       const file = files.get(path);
       return file ? { bytes: new Uint8Array(file.bytes), contentType: file.contentType } : null;
+    },
+
+    async remove(path) {
+      files.delete(path);
     },
 
     async signedUrl(path, ttlSeconds, opts) {
@@ -79,6 +85,11 @@ export function createSupabaseFileStore(url: string, serviceKey: string, bucket:
         bytes: new Uint8Array(await data.arrayBuffer()),
         contentType: data.type || "application/octet-stream",
       };
+    },
+
+    async remove(path) {
+      const { error } = await storage.remove([path]);
+      if (error) throw new Error(`Falha ao apagar arquivo (${error.message}).`);
     },
 
     async signedUrl(path, ttlSeconds, opts) {
