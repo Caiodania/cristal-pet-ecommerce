@@ -40,7 +40,7 @@ test("com voucher e promoção, a mensagem mostra o presente de 10 cm e o descon
   assert.match(message, /Total: R\$ 456,00/);
 });
 
-test("pedido só com a escultura do voucher: nada a pagar, a conversa é para combinar a entrega", () => {
+test("pedido só com a escultura do voucher, com retirada: nada a pagar", () => {
   const gift: ItemConfig = { sizeId: "mini", poseId: "sentado", colorId: "branco", petName: "Mel" };
   const message = orderMessage({
     code: "CP-123ABC",
@@ -49,9 +49,20 @@ test("pedido só com a escultura do voucher: nada a pagar, a conversa é para co
     trackUrl: "https://loja.example/p",
     voucherCode: "AUMOR-ABCD2345",
   });
-  assert.match(message, /escultura de presente \(voucher\)\. Quero combinar a entrega/);
+  assert.match(message, /escultura de presente \(voucher\)\./);
   assert.match(message, /Total: grátis \(voucher\)/);
-  assert.doesNotMatch(message, /R\$ 0,00/);
+  assert.doesNotMatch(message, /R\$ 0,00|combinar a entrega/);
+});
+
+test("com entrega, a mensagem mostra o frete da tabela antes do total (que já o inclui)", () => {
+  const message = orderMessage({
+    code: "CP-123ABC",
+    items: [items[0]],
+    estimateCents: 26500,
+    trackUrl: "https://loja.example/p",
+    shipping: { zoneId: "sp", label: "Estado de São Paulo", cents: 2500 },
+  }).replace(/\s/g, " ");
+  assert.match(message, /Frete \(Estado de São Paulo\): R\$ 25,00 Total: R\$ 265,00 à vista/);
 });
 
 test("plano B leva o código do voucher para o dono conferir", () => {
@@ -67,16 +78,3 @@ test("mensagem alternativa mantém especificações dos quadros e informa que n�
   assert.doesNotMatch(message, /escultura 3D/i);
 });
 
-test("pago pelo site: a mensagem diz que já pagou (valor e forma) e pede para combinar a entrega", () => {
-  const message = orderMessage({
-    code: "CP-123ABC",
-    items: [items[0]],
-    estimateCents: 24000,
-    trackUrl: "https://loja.example/p",
-    paid: { cents: 24000, method: "pix" },
-  });
-  assert.match(message, /^Olá! Fiz e paguei um pedido/);
-  assert.match(message, /combinar a entrega/);
-  assert.match(message.replace(/\s/g, " "), /Pago no site: R\$ 240,00 \(Mercado Pago, Pix\)/);
-  assert.doesNotMatch(message, /à vista ou/);
-});

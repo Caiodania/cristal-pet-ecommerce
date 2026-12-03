@@ -557,7 +557,11 @@ function PaymentCard({
         </div>
       ) : (
         <p className="text-sm text-ink-soft">
-          {order.estimateCents ? "Ainda sem pagamento pelo site." : "Sem valor para pagar pelo site (combine pelo WhatsApp)."}
+          {order.estimateCents
+            ? "Ainda sem pagamento pelo site."
+            : order.estimateCents === 0
+              ? "Nada a pagar: presente do voucher, com retirada."
+              : "Valor a combinar: este pedido não é pago pelo site."}
         </p>
       )}
       {enabled && (
@@ -596,6 +600,7 @@ function ShippingCard({ order }: { order: AdminOrderDto }) {
       <div className="grid gap-0.5">
         <p className="text-sm font-semibold text-ink-soft">
           {order.deliveryMethod ? DELIVERY_LABEL[order.deliveryMethod] : "Forma de entrega não informada"}
+          {order.shipping ? ` · frete ${formatCents(order.shipping.cents)} (${order.shipping.label})` : ""}
         </p>
         <p className="font-semibold">{order.customerName ?? "—"}</p>
         {order.customerPhone && <p>{formatPhone(order.customerPhone)}</p>}
@@ -663,8 +668,14 @@ function ShippingCard({ order }: { order: AdminOrderDto }) {
             <span className="whitespace-nowrap">− {formatCents(order.discountCents)}</span>
           </p>
         )}
+        {order.shipping && (
+          <p className="flex justify-between gap-3 text-sm">
+            <span className="text-ink-soft">Frete ({order.shipping.label})</span>
+            <span className="whitespace-nowrap">{formatCents(order.shipping.cents)}</span>
+          </p>
+        )}
         <p className="flex justify-between">
-          <span className="text-ink-soft">Valor estimado</span>
+          <span className="text-ink-soft">Total do pedido</span>
           <strong>{formatCents(order.estimateCents)}</strong>
         </p>
       </div>

@@ -14,6 +14,7 @@ import { EMPTY_ENTREGA, EntregaForm, toAddress, validateEntrega, type EntregaErr
 import { useCart, useOrderHistory, type CartItem } from "@/lib/loja/carrinho";
 import { account, useAccount } from "@/lib/loja/conta";
 import { estimate, formatCents, formatInstallments } from "@/lib/loja/estimativa";
+import { shippingFor } from "@/lib/loja/frete";
 import { fallbackMessage, orderMessage, whatsappUrl } from "@/lib/loja/pedido-whatsapp";
 import type { OrderDto, VoucherCheckDto } from "@/lib/loja/tipos";
 import { promo } from "@/content/promocao";
@@ -130,19 +131,30 @@ function Sent({ order, token, payError }: { order: OrderDto; token: string; item
     trackUrl,
     discountCents: order.discountCents,
     voucherCode: order.voucherCode,
+    shipping: order.shipping,
   });
+  const header = (
+    <>
+      <Alert tone="success">Pedido registrado!</Alert>
+      <div>
+        <p className="text-ink-soft">O código do seu pedido é</p>
+        <p className="font-display text-5xl font-extrabold text-pink-deep">{order.code}</p>
+      </div>
+    </>
+  );
+  const myOrders = (
+    <Link href="/meus-pedidos" className="font-semibold text-pink-deep underline underline-offset-4">
+      Meus pedidos
+    </Link>
+  );
   // pagamento pelo site: o próximo passo é pagar (o carrinho tentou abrir e não conseguiu)
   if (order.canPay) {
     return (
       <div className="mx-auto grid max-w-2xl gap-6 text-center">
-        <Alert tone="success">Pedido registrado!</Alert>
-        <div>
-          <p className="text-ink-soft">O código do seu pedido é</p>
-          <p className="font-display text-5xl font-extrabold text-pink-deep">{order.code}</p>
-        </div>
+        {header}
         <p className="text-lead text-ink-soft">
-          Falta pagar {formatCents(order.estimateCents)} pelo Mercado Pago. Se for entrega, o frete a gente combina com
-          você no WhatsApp depois.
+          Falta pagar {formatCents(order.estimateCents)}
+          {order.shipping ? ", já com o frete," : ""} pelo Mercado Pago, no Pix ou no cartão.
         </p>
         <div className="mx-auto w-full max-w-sm">
           <PayButton code={order.code} token={token} initialError={payError} />
@@ -151,28 +163,36 @@ function Sent({ order, token, payError }: { order: OrderDto; token: string; item
           <Button href={`/pedido?c=${order.code}&t=${token}`} variant="secondary" size="md">
             Ver o pedido
           </Button>
-          <Button href={whatsappUrl(message)} variant="ghost" size="md">
-            Prefiro combinar pelo WhatsApp
-          </Button>
         </div>
-        <p className="text-sm text-ink-soft">
-          O pedido também fica em <Link href="/meus-pedidos" className="font-semibold text-pink-deep underline underline-offset-4">Meus pedidos</Link>, onde dá para pagar depois.
-        </p>
+        <p className="text-sm text-ink-soft">O pedido também fica em {myOrders}, onde dá para pagar depois.</p>
       </div>
     );
   }
 
+  // presente do voucher com retirada: não há nada a pagar e nada a combinar
+  if (order.estimateCents === 0) {
+    return (
+      <div className="mx-auto grid max-w-2xl gap-6 text-center">
+        {header}
+        <p className="text-lead text-ink-soft">
+          O seu presente está registrado e não há nada a pagar. A nossa equipe já recebeu o pedido: o andamento aparece
+          em {myOrders}, e avisamos você quando a escultura estiver pronta para retirar.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button href={`/pedido?c=${order.code}&t=${token}`} size="lg">
+            Ver o pedido
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // sem pagamento pelo site (desligado na loja ou valor a combinar): o plano B é o WhatsApp
   return (
     <div className="mx-auto grid max-w-2xl gap-6 text-center">
-      <Alert tone="success">Pedido registrado!</Alert>
-      <div>
-        <p className="text-ink-soft">O código do seu pedido é</p>
-        <p className="font-display text-5xl font-extrabold text-pink-deep">{order.code}</p>
-      </div>
+      {header}
       <p className="text-lead text-ink-soft">
-        {order.estimateCents === 0
-          ? "O seu presente está registrado e não tem nada a pagar. Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp para combinarmos a entrega."
-          : "Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp. Lá combinamos o pagamento e a entrega com você."}
+        Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp. Lá combinamos o pagamento com você.
       </p>
       <div className="flex flex-wrap justify-center gap-3">
         <Button href={whatsappUrl(message)} size="lg">
@@ -294,8 +314,14 @@ export function CartView() {
     title: `${productLabel(i.options)} ${i.options.petName ? `de ${i.options.petName}` : "do seu pet"}`,
     details: productDetails(i.options),
   }));
-  // pagamento pelo site: ligado na loja e o pedido tem valor (quadros "a combinar" e só voucher vão pelo WhatsApp)
-  const payNow = !!config?.payments && totals.totalCents !== null && totals.totalCents > 0;
+  // frete pela tabela, assim que o CEP fica completo (o servidor recalcula ao gravar)
+  const shipping = shippingFor(entrega.delivery, entrega.cep);
+  const waitingCep = entrega.delivery === "entrega" && !shipping;
+  const grandTotal = totals.totalCents === null ? null : totals.totalCents + (shipping?.cents ?? 0);
+  // pagamento pelo site: ligado na loja e o pedido tem valor (na entrega sempre tem: o frete).
+  // Quadro "a combinar" e o presente do voucher com retirada não têm o que pagar.
+  const payNow = !!config?.payments && grandTotal !== null && (grandTotal > 0 || waitingCep);
+  const installments = formatInstallments(grandTotal);
   // o que vai no pedido (e na mensagem de plano B): a escultura do voucher já em 10 cm
   const orderItems = cart.items.map((i) => (i === giftItem ? asVoucherGift(i.options) : i.options));
 
@@ -303,7 +329,7 @@ export function CartView() {
     const next: Errors = {};
     if (name.trim().length < 2) next.name = "Informe o nome de quem vai receber.";
     const digits = phone.replace(/\D/g, "");
-    if (digits.length < 10 || digits.length > 13) next.phone = "Informe o WhatsApp com DDD (ex.: 19 99999-1234).";
+    if (digits.length < 10 || digits.length > 13) next.phone = "Informe o celular com DDD (ex.: 19 99999-1234).";
     Object.assign(next, validateEntrega(entrega));
     if (!consent) next.consent = "Aceite a política de privacidade para enviar o pedido.";
     return next;
@@ -431,7 +457,7 @@ export function CartView() {
         <h2 className="font-display text-2xl font-extrabold">Enviar o pedido</h2>
 
         <div className="grid gap-1 border-b border-line pb-4">
-          {totals.discountCents > 0 && subtotal !== null && (
+          {subtotal !== null && (
             <p className="flex justify-between text-sm text-ink-soft">
               <span>Subtotal</span>
               <span>{formatCents(subtotal)}</span>
@@ -449,18 +475,36 @@ export function CartView() {
               <span className="whitespace-nowrap">− {formatCents(totals.discountCents)}</span>
             </p>
           )}
+          <p className="flex justify-between gap-3 text-sm text-ink-soft">
+            {entrega.delivery === "retirada" ? (
+              <>
+                <span>Retirada com a loja</span>
+                <span className="whitespace-nowrap">Sem frete</span>
+              </>
+            ) : shipping ? (
+              <>
+                <span>Frete ({shipping.label})</span>
+                <span className="whitespace-nowrap">{formatCents(shipping.cents)}</span>
+              </>
+            ) : (
+              <>
+                <span>Frete</span>
+                <span className="whitespace-nowrap">informe o CEP</span>
+              </>
+            )}
+          </p>
           <p className="flex justify-between text-lg">
-            <span>Total</span>
-            <strong>{formatCents(totals.totalCents)}</strong>
+            <span>{waitingCep ? "Total sem o frete" : "Total"}</span>
+            <strong>{formatCents(grandTotal)}</strong>
           </p>
           <p className="text-sm text-ink-soft">
-            {totals.totalCents === 0
-              ? "Pedido de presente com o voucher. Se for para entregar, o frete é combinado com você no WhatsApp."
+            {grandTotal === null
+              ? "O valor final e o pagamento são combinados com você no WhatsApp."
               : payNow
-                ? `Pague pelo Mercado Pago: à vista no Pix${formatInstallments(totals.totalCents) ? ` ou ${formatInstallments(totals.totalCents)} no cartão` : " ou no cartão"}. Se for entrega, o frete é combinado com você no WhatsApp.`
-                : formatInstallments(totals.totalCents)
-                ? `À vista ou ${formatInstallments(totals.totalCents)}. O frete e a forma de pagamento são combinados com você no WhatsApp.`
-                : "O valor final e o pagamento são combinados com você no WhatsApp."}
+                ? `${waitingCep ? "O frete aparece quando você digitar o CEP. " : ""}Pague pelo Mercado Pago: à vista no Pix${installments ? ` ou ${installments} no cartão` : " ou no cartão"}.`
+                : grandTotal === 0
+                  ? "Presente do voucher: não há nada a pagar."
+                  : `${installments ? `À vista ou ${installments}. ` : ""}A forma de pagamento é combinada com você no WhatsApp.`}
           </p>
         </div>
 
@@ -488,7 +532,7 @@ export function CartView() {
           error={errors.name}
         />
         <TextField
-          label="WhatsApp"
+          label="Celular (WhatsApp)"
           name="phone"
           type="tel"
           inputMode="tel"
@@ -498,7 +542,11 @@ export function CartView() {
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           error={errors.phone}
-          hint={payNow || totals.totalCents === 0 ? "Com DDD. É por ele que combinamos a entrega." : "Com DDD. É por ele que combinamos o pagamento e a entrega."}
+          hint={
+            payNow || grandTotal === 0
+              ? "Com DDD. Só para avisos sobre o pedido e a entrega, se precisar."
+              : "Com DDD. É por ele que combinamos o pagamento."
+          }
         />
         <EntregaForm value={entrega} onChange={(patch) => setEntrega((now) => ({ ...now, ...patch }))} errors={errors} />
         <TextAreaField
@@ -545,7 +593,11 @@ export function CartView() {
         )}
 
         <Button type="submit" size="lg" disabled={submitting} icon={<ArrowRightIcon className="text-lg" />} iconPosition="end">
-          {submitting ? "Enviando…" : payNow ? "Enviar pedido e pagar" : "Enviar pedido"}
+          {submitting
+            ? "Enviando…"
+            : payNow
+              ? `Enviar pedido e pagar${!waitingCep && grandTotal ? ` ${formatCents(grandTotal)}` : ""}`
+              : "Enviar pedido"}
         </Button>
         {submitting && <Loading>Registrando o pedido…</Loading>}
       </form>

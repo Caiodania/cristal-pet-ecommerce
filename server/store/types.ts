@@ -10,6 +10,7 @@ import type {
   OrderStatus,
   PaymentStatus,
   PreviewStatus,
+  Shipping,
   VoucherFilter,
 } from "../../lib/loja/tipos";
 import { HttpError } from "../http";
@@ -108,6 +109,8 @@ export type OrderRecord = {
   /** Como o cliente quer receber, e o endereço (só na entrega). */
   deliveryMethod?: DeliveryMethod;
   shippingAddress?: Address;
+  /** Frete cobrado na entrega (já somado em `estimateCents`). No Postgres fica dentro de shipping_address. */
+  shipping?: Shipping;
   notes?: string;
   adminNotes?: string;
   estimateCents: number | null;

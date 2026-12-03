@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Ctx } from "../context";
-import { CUSTOMER, adminCookie, call, makeCtx, readyPreview } from "./helpers";
+import { PICKUP, adminCookie, call, makeCtx, readyPreview } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
 const sculpture = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "branco", petName: "Thor" });
@@ -28,7 +28,7 @@ async function order(
   return call(ctx, "POST", "/api/orders", {
     as,
     ip,
-    json: { previewIds, customer: CUSTOMER, consent: true, voucherCode, voucherPreviewId },
+    json: { previewIds, customer: PICKUP, consent: true, voucherCode, voucherPreviewId },
   });
 }
 

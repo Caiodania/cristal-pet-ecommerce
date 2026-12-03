@@ -13,7 +13,7 @@ import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { useAccount } from "@/lib/loja/conta";
 import { useOrderHistory, type OrderRef } from "@/lib/loja/carrinho";
 import { formatCents, formatInstallments } from "@/lib/loja/estimativa";
-import { orderMessage, orderSupportUrl, whatsappUrl } from "@/lib/loja/pedido-whatsapp";
+import { orderSupportUrl } from "@/lib/loja/pedido-whatsapp";
 import { PAYMENT_STATUS_LABEL, paymentMethodLabel, type MyOrderDto, type OrderDto } from "@/lib/loja/tipos";
 import { PayButton } from "./PayButton";
 
@@ -75,16 +75,6 @@ function PaymentPanel({
 
   let body: React.ReactNode;
   if (p?.status === "approved") {
-    const trackUrl = `${window.location.origin}/pedido?c=${order.code}&t=${token}`;
-    const message = orderMessage({
-      code: order.code,
-      items: order.items,
-      estimateCents: order.estimateCents,
-      trackUrl,
-      discountCents: order.discountCents,
-      voucherCode: order.voucherCode,
-      paid: { cents: p.paidCents ?? order.estimateCents ?? 0, method: p.method },
-    });
     body = (
       <>
         <p className="rounded-soft bg-pearl p-3">
@@ -93,9 +83,12 @@ function PaymentPanel({
           {p.installments && p.installments > 1 ? ` em ${p.installments}x` : ""}
           {p.paidAt ? `, em ${brlTime(p.paidAt)}` : ""}.
         </p>
-        <Button href={whatsappUrl(message)} size="md">
-          Combinar a entrega no WhatsApp
-        </Button>
+        <p>
+          Tudo certo! A sua escultura entra na produção e cada etapa aparece aqui, no andamento.{" "}
+          {order.deliveryMethod === "retirada"
+            ? "Avisamos você quando ela estiver pronta para retirar."
+            : "Depois de pronta, ela segue para o endereço do pedido."}
+        </p>
       </>
     );
   } else if (p?.status === "in_process") {
@@ -262,21 +255,32 @@ export function OrderView() {
               <span className="whitespace-nowrap">− {formatCents(o.discountCents)}</span>
             </p>
           )}
+          {o.shipping ? (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Frete ({o.shipping.label})</span>
+              <span className="whitespace-nowrap">{formatCents(o.shipping.cents)}</span>
+            </p>
+          ) : o.deliveryMethod === "retirada" ? (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Retirada com a loja</span>
+              <span className="whitespace-nowrap">Sem frete</span>
+            </p>
+          ) : null}
           <p className="flex justify-between gap-3 text-lg">
             <span>Total</span>
             <strong>{formatCents(o.estimateCents)}</strong>
           </p>
         </div>
         <p className="-mt-4 text-sm text-ink-soft">
-          {o.estimateCents === 0
-            ? "Pedido de presente com o voucher. Se for para entregar, o frete é combinado com você no WhatsApp."
-            : paidOnline
-              ? "Pago pelo Mercado Pago. Se for entrega, o frete é combinado com você no WhatsApp."
-              : o.canPay || o.payment
-                ? `Pague pelo Mercado Pago: à vista no Pix${formatInstallments(o.estimateCents) ? ` ou ${formatInstallments(o.estimateCents)} no cartão` : " ou no cartão"}. Se for entrega, o frete é combinado com você no WhatsApp.`
-                : formatInstallments(o.estimateCents)
-              ? `À vista ou ${formatInstallments(o.estimateCents)}. O frete e a forma de pagamento são combinados com você no WhatsApp.`
-              : "O valor final é combinado com você no WhatsApp."}
+          {o.estimateCents === null
+            ? "O valor final é combinado com você no WhatsApp."
+            : o.estimateCents === 0
+              ? "Presente do voucher: não há nada a pagar."
+              : paidOnline
+                ? `Pago pelo Mercado Pago${o.shipping ? ", com o frete" : ""}.`
+                : o.canPay || o.payment
+                  ? `Pague pelo Mercado Pago: à vista no Pix${formatInstallments(o.estimateCents) ? ` ou ${formatInstallments(o.estimateCents)} no cartão` : " ou no cartão"}.`
+                  : `${formatInstallments(o.estimateCents) ? `À vista ou ${formatInstallments(o.estimateCents)}. ` : ""}A forma de pagamento é combinada com você no WhatsApp.`}
         </p>
       </div>
 

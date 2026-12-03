@@ -3,12 +3,13 @@
 // Regras que o servidor impõe (o navegador não decide nenhuma delas):
 //  - só quem tem conta faz pedido, e só com prévias da própria conta;
 //  - as opções de cada escultura vêm da PRÉVIA gravada, não do que o navegador manda;
-//  - o preço é recalculado aqui, a partir do catálogo;
+//  - o preço é recalculado aqui, a partir do catálogo, e o frete a partir do CEP;
 //  - com voucher, UMA escultura escolhida pelo cliente vira a Mini de 10 cm, de graça;
 //  - uma prévia só pode estar em um pedido;
 //  - só o dono muda o status, e só por transições permitidas.
 
 import { estimate } from "../../lib/loja/estimativa";
+import { shippingFor } from "../../lib/loja/frete";
 import { asVoucherGift, itemConfigOf, productCatalogVersion, sculptureSize } from "../../lib/loja/produtos";
 import {
   ORDER_STATUSES,
@@ -69,6 +70,8 @@ export async function customerOrderDto(ctx: Ctx, order: OrderRecord): Promise<Or
     estimateCents: order.estimateCents,
     discountCents: order.discountCents,
     voucherCode: order.voucherCode,
+    deliveryMethod: order.deliveryMethod,
+    shipping: order.shipping,
     items,
     // notas de uso interno (arquivo 3D etc.) não vão para o cliente: só mudanças de status
     timeline: order.events
@@ -121,6 +124,7 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
     city: order.city,
     deliveryMethod: order.deliveryMethod,
     address: order.shippingAddress,
+    shipping: order.shipping,
     notes: order.notes,
     adminNotes: order.adminNotes,
     estimateCents: order.estimateCents,
@@ -180,8 +184,9 @@ export async function createOrder(
     }
   }
 
-  // O preço sai do catálogo, a partir das opções gravadas na prévia.
+  // O preço sai do catálogo, a partir das opções gravadas na prévia, e o frete da tabela, pelo CEP.
   const estimated = estimate(previews.map((p) => p.options), undefined, undefined, { voucherIndex });
+  const shipping = shippingFor(input.customer.delivery, input.customer.address?.cep) ?? undefined;
   const token = randomToken(24);
 
   let order: OrderRecord | undefined;
@@ -197,8 +202,10 @@ export async function createOrder(
         city: input.customer.address?.city ?? input.customer.city,
         deliveryMethod: input.customer.delivery,
         shippingAddress: input.customer.address,
+        shipping,
         notes: input.customer.notes,
-        estimateCents: estimated.totalCents,
+        // o total a pagar já leva o frete (quadro "a combinar" continua sem total)
+        estimateCents: estimated.totalCents === null ? null : estimated.totalCents + (shipping?.cents ?? 0),
         discountCents: estimated.discountCents,
         voucherId: voucher?.id,
         voucherCode: voucher?.code,

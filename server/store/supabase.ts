@@ -7,7 +7,15 @@
 // docs/backend.md ("Primeira ligação com o Supabase") antes de abrir a loja.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { ORDER_STATUSES, VOUCHER_FILTERS, type ItemConfig, type OrderStatus, type VoucherFilter } from "../../lib/loja/tipos";
+import {
+  ORDER_STATUSES,
+  VOUCHER_FILTERS,
+  type Address,
+  type ItemConfig,
+  type OrderStatus,
+  type Shipping,
+  type VoucherFilter,
+} from "../../lib/loja/tipos";
 import { HttpError } from "../http";
 import {
   QuotaExceededError,
@@ -113,6 +121,8 @@ function toOrder(r: Row): OrderRecord {
       note: opt<string>(e.note),
     }))
     .sort((a, b) => a.at.localeCompare(b.at));
+  // o frete é guardado dentro do JSON do endereço (ver createOrder)
+  const { frete, ...address } = (opt<Row>(r.shipping_address) ?? {}) as Row;
   return {
     id: r.id as string,
     code: r.code as string,
@@ -123,7 +133,8 @@ function toOrder(r: Row): OrderRecord {
     customerPhone: opt(r.customer_phone),
     city: opt(r.city),
     deliveryMethod: opt(r.delivery_method),
-    shippingAddress: opt(r.shipping_address),
+    shippingAddress: r.shipping_address ? (address as unknown as Address) : undefined,
+    shipping: opt<Shipping>(frete),
     notes: opt(r.notes),
     adminNotes: opt(r.admin_notes),
     estimateCents: (r.estimate_cents as number | null) ?? null,
@@ -467,7 +478,10 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
           customer_phone: input.customerPhone ?? null,
           city: input.city ?? null,
           delivery_method: input.deliveryMethod ?? null,
-          shipping_address: input.shippingAddress ?? null,
+          // o frete vai junto do endereço (campo JSON da 0003): sem coluna nova, sem migration
+          shipping_address: input.shippingAddress
+            ? { ...input.shippingAddress, ...(input.shipping ? { frete: input.shipping } : {}) }
+            : null,
           notes: input.notes ?? null,
           estimate_cents: input.estimateCents,
           discount_cents: input.discountCents,

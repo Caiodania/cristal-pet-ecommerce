@@ -1,6 +1,6 @@
 # Pagamento pelo site (Mercado Pago)
 
-O cliente paga o pedido numa página do próprio Mercado Pago (Checkout Pro): **Pix, cartão de crédito em até 6x ou saldo da conta**. A loja nunca vê nem guarda dados de cartão. O frete, quando há entrega, continua combinado no WhatsApp.
+O cliente paga o pedido numa página do próprio Mercado Pago (Checkout Pro): **Pix, cartão de crédito em até 6x ou saldo da conta**. A loja nunca vê nem guarda dados de cartão. O frete da entrega (tabela por CEP, [`frete.md`](frete.md)) entra no mesmo pagamento, como uma linha própria.
 
 ## O fluxo
 
@@ -8,9 +8,9 @@ O cliente paga o pedido numa página do próprio Mercado Pago (Checkout Pro): **
 2. **No Mercado Pago** o cliente paga (ou não). Depois ele volta para a página do pedido (`/pedido?c=…&t=…&pagamento=retorno`).
 3. **Conferência.** A página do pedido pede ao servidor para conferir (`POST /api/orders/:código/payment/sync`); o servidor busca os pagamentos daquele pedido no Mercado Pago. Além disso, o Mercado Pago **avisa** o servidor sozinho (`POST /api/payments/mercadopago/webhook`), mesmo que o cliente feche a aba.
 4. **Aprovado, com o valor certo → o pedido passa sozinho de "Novo" para "Confirmado"**, com o recado "Pagamento aprovado pelo Mercado Pago (Pix)" na linha do tempo do cliente. Com `MODEL_AUTO=confirmed`, o arquivo 3D também começa a ser gerado.
-5. **Depois de pago**, a página do pedido mostra o botão **"Combinar a entrega no WhatsApp"**, com a mensagem já dizendo que está pago, o valor e a forma.
+5. **Depois de pago**, a página do pedido diz que a escultura entra na produção e que o andamento aparece ali (na retirada: "avisamos quando estiver pronta"). Não há passo no WhatsApp.
 
-Quando o pagamento pelo site **não** vale, o fluxo é o de antes (WhatsApp): pedido só com voucher (R$ 0: o cliente manda o pedido no WhatsApp para combinar a entrega) e pedido que o dono já confirmou à mão. Os quadros estão fora de venda por enquanto ([`quadros.md`](quadros.md)).
+Quando o pagamento pelo site **não** vale, o fluxo é o de antes (WhatsApp): pedido só com voucher e retirada (R$ 0: nada a pagar, o pedido já fica registrado) e pedido que o dono já confirmou à mão. Os quadros estão fora de venda por enquanto ([`quadros.md`](quadros.md)).
 
 ## O que o site mostra
 
@@ -20,7 +20,7 @@ Quando o pagamento pelo site **não** vale, o fluxo é o de antes (WhatsApp): pe
 | Pix gerado, não pago (`pending`) | "Aguardando o pagamento" + **Já paguei: atualizar** + **Pagar de outra forma** | "Aguardando pagamento" |
 | cartão em análise (`in_process`) | "O Mercado Pago está analisando" (sem botão de pagar: evita cobrança dupla) | "Pagamento em análise" |
 | recusado / cancelado | aviso + **Tentar de novo** | "Pagamento recusado" |
-| **aprovado** | "Pagamento aprovado: R$ X no Pix, em …" + **Combinar a entrega no WhatsApp** | **✓ Pago**, forma, parcelas, data e o nº do pagamento no Mercado Pago |
+| **aprovado** | "Pagamento aprovado: R$ X no Pix, em …" + "a escultura entra na produção" | **✓ Pago**, forma, parcelas, data e o nº do pagamento no Mercado Pago |
 | devolvido / contestado | aviso | anotação interna na linha do tempo |
 
 No painel, o botão **Conferir no Mercado Pago** busca de novo (útil se um aviso se perder).
@@ -68,6 +68,6 @@ O servidor recusa subir com um token no formato errado (por exemplo, a Public Ke
 ## Limites conhecidos
 
 - **Boleto está desligado** (leva até 3 dias úteis para compensar; o Pix é na hora). Para ligar, tire `ticket` de `excluded_payment_types` em `server/payments/mercadopago.ts`.
-- **O frete não entra no pagamento.** Quando houver regra de frete (valor fixo, por região ou por CEP), ele pode entrar como um item a mais no Checkout Pro.
+- **O frete entra no pagamento** como o item "Frete (faixa)" (com desconto, a linha única cita o frete). Pago sem o frete = valor diferente do pedido: não confirma e o dono recebe o aviso.
 - **Desconto da 2ª escultura e voucher:** o Mercado Pago não aceita item com valor negativo, então esses pedidos aparecem lá como uma linha só ("Pedido CP-XXXXXX"), com o total certo; o detalhe fica na página do pedido.
 - **Devolução** é feita pelo dono no próprio Mercado Pago; o site só registra (anotação interna).

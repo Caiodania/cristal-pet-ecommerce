@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { describe, it } from "node:test";
+import { frete } from "../../content/frete";
 import type { Ctx } from "../context";
 import { loadConfig } from "../env";
 import { createMercadoPagoProvider, mpDate, preferenceBody, toProviderPayment } from "../payments/mercadopago";
 import type { MockPaymentProvider } from "../payments/mock";
 import { checkoutItems } from "../services/payments";
-import { CUSTOMER, adminCookie, call, makeCtx, readyPreview, type TestEnv } from "./helpers";
+import { CUSTOMER, PICKUP, adminCookie, call, makeCtx, readyPreview, type TestEnv } from "./helpers";
 
 const FAKE_TOKEN = "APP_USR-1111111111111111-112210-0123456789abcdef0123456789abcdef-123456789";
 const FAKE_TEST_TOKEN = "APP_USR-2222222222222222-112210-0123456789abcdef0123456789abcdef-987654321";
@@ -14,14 +15,14 @@ const FAKE_TEST_TOKEN = "APP_USR-2222222222222222-112210-0123456789abcdef0123456
 let nets = 0;
 const netOf = () => `198.51.${100 + (++nets >> 8)}.${nets & 255}`;
 
-/** Um pedido de uma escultura Média (R$ 240,00), pronto para pagar. */
-async function newOrder(ctx: Ctx, as = "ana@exemplo.com") {
+/** Um pedido de uma escultura Média (R$ 240,00), pronto para pagar. Com retirada (sem frete), a não ser que o teste mande outro cliente. */
+async function newOrder(ctx: Ctx, as = "ana@exemplo.com", customer: object = PICKUP) {
   const ip = netOf();
   const preview = await readyPreview(ctx, { as, ip });
   const res = await call(ctx, "POST", "/api/orders", {
     as,
     ip,
-    json: { previewIds: [preview], customer: CUSTOMER, consent: true },
+    json: { previewIds: [preview], customer, consent: true },
   });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return { code: res.body.order.code as string, token: res.body.token as string, order: res.body.order };
@@ -488,12 +489,92 @@ describe("pagamento: Mercado Pago", () => {
     assert.equal(discounted[0].unitCents, 45600);
     assert.match(discounted[0].description ?? "", /Thor, Luna/);
   });
+
+  it("o frete vai como uma linha própria; com desconto, entra na linha única e é citado", () => {
+    const base = { id: "o1", code: "CP-AAAAAA", items: [] } as never as Parameters<typeof checkoutItems>[0];
+    const items = [
+      { id: "i1", sizeId: "media", poseId: "sentado", colorId: "branco", petName: "Thor", unitCents: 24000 },
+      { id: "i2", sizeId: "media", poseId: "sentado", colorId: "preto", petName: "Luna", unitCents: 24000 },
+    ] as never as Parameters<typeof checkoutItems>[0]["items"];
+    const shipping = { zoneId: "sp", label: "Estado de São Paulo", cents: 2500 };
+    const lines = checkoutItems({ ...base, items, shipping, estimateCents: 50500, discountCents: 0 });
+    assert.deepEqual(lines.map((i) => [i.id, i.title, i.unitCents]), [
+      ["i1", "Escultura 3D de Thor", 24000],
+      ["i2", "Escultura 3D de Luna", 24000],
+      ["frete", "Frete (Estado de São Paulo)", 2500],
+    ]);
+    const one = checkoutItems({ ...base, items, shipping, estimateCents: 48100, discountCents: 2400 });
+    assert.equal(one.length, 1);
+    assert.equal(one[0].unitCents, 48100);
+    assert.match(one[0].description ?? "", /R\$\s?24,00 de desconto, frete de R\$\s?25,00 incluso/);
+  });
+});
+
+describe("frete pelo site (tabela por CEP)", () => {
+  const local = frete.zones.find((z) => z.id === "local")!.priceCents;
+
+  it("na entrega, o servidor soma o frete do CEP ao total e o Mercado Pago cobra tudo, com a linha do frete", async () => {
+    const { ctx } = mockCtx();
+    const { code, token, order } = await newOrder(ctx, "ana@exemplo.com", CUSTOMER);
+    assert.deepEqual(order.shipping, { zoneId: "local", label: "Indaiatuba", cents: local });
+    assert.equal(order.deliveryMethod, "entrega");
+    assert.equal(order.estimateCents, 24000 + local);
+    assert.equal(order.canPay, true);
+
+    const stored = await ctx.store.getOrderByCode(code);
+    assert.deepEqual(checkoutItems(stored!).map((i) => [i.id, i.unitCents]).at(-1), ["frete", local]);
+    const link = await pay(ctx, code, token);
+    assert.equal(new URL(link.body.url, "http://localhost").searchParams.get("valor"), String(24000 + local));
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000 + local, status: "approved", method: "pix" });
+    const after = await sync(ctx, code, token);
+    assert.deepEqual([after.body.status, after.body.payment.paidCents], ["confirmed", 24000 + local]);
+  });
+
+  it("pago sem o frete (valor menor que o total) não confirma o pedido: o dono recebe o aviso", async () => {
+    const { ctx } = mockCtx();
+    const { code, token } = await newOrder(ctx, "ana@exemplo.com", CUSTOMER);
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "approved", method: "pix" });
+    const after = await sync(ctx, code, token);
+    assert.equal(after.body.status, "new");
+    const admin = await call(ctx, "GET", `/api/admin/orders/${(await ctx.store.getOrderByCode(code))!.id}`, { cookie: await adminCookie(ctx) });
+    assert.ok(admin.body.timeline.some((e: { note?: string }) => /valor diferente do pedido/.test(e.note ?? "")));
+  });
+
+  it("o CEP decide a faixa; na retirada não há frete; o navegador não escolhe o valor", async () => {
+    const { ctx } = mockCtx();
+    const far = await newOrder(ctx, "ana@exemplo.com", { ...CUSTOMER, address: { ...CUSTOMER.address, cep: "69005-000", city: "Manaus", state: "AM" }, shipping: { cents: 1 }, estimateCents: 1 });
+    assert.equal(far.order.shipping.zoneId, "brasil");
+    assert.equal(far.order.estimateCents, 24000 + frete.fallback.priceCents);
+    const pickup = await newOrder(ctx, "bia@exemplo.com", PICKUP);
+    assert.equal(pickup.order.shipping, undefined);
+    assert.equal(pickup.order.deliveryMethod, "retirada");
+    assert.equal(pickup.order.estimateCents, 24000);
+  });
+
+  it("o presente do voucher com entrega paga só o frete, pelo site", async () => {
+    const { ctx } = mockCtx();
+    const cookie = await adminCookie(ctx);
+    const batch = await call(ctx, "POST", "/api/admin/vouchers/batch", { cookie, json: { count: 1, label: "Natal 2026" } });
+    const as = "ana@exemplo.com";
+    const ip = netOf();
+    const id = await readyPreview(ctx, { as, ip });
+    const res = await call(ctx, "POST", "/api/orders", {
+      as,
+      ip,
+      json: { previewIds: [id], customer: CUSTOMER, consent: true, voucherCode: batch.body.vouchers[0].code, voucherPreviewId: id },
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.order.estimateCents, local);
+    assert.equal(res.body.order.canPay, true);
+    const stored = await ctx.store.getOrderByCode(res.body.order.code);
+    assert.deepEqual(checkoutItems(stored!).map((i) => [i.id, i.unitCents]), [["frete", local]]);
+  });
 });
 
 describe("pagamento e voucher juntos", () => {
   const sculpture = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "branco", petName: "Thor" });
 
-  async function voucherOrder(ctx: Ctx, sizes: string[]) {
+  async function voucherOrder(ctx: Ctx, sizes: string[], customer: object = PICKUP) {
     const cookie = await adminCookie(ctx);
     const batch = await call(ctx, "POST", "/api/admin/vouchers/batch", { cookie, json: { count: 1, label: "Natal 2026" } });
     const code = batch.body.vouchers[0].code as string;
@@ -505,7 +586,7 @@ describe("pagamento e voucher juntos", () => {
     const res = await call(ctx, "POST", "/api/orders", {
       as,
       ip,
-      json: { previewIds: ids, customer: CUSTOMER, consent: true, voucherCode: code, voucherPreviewId: ids[ids.length - 1] },
+      json: { previewIds: ids, customer, consent: true, voucherCode: code, voucherPreviewId: ids[ids.length - 1] },
     });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     return { order: res.body.order, token: res.body.token as string, code: res.body.order.code as string };

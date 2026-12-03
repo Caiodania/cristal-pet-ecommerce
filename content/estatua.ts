@@ -175,6 +175,6 @@ export const passos = [
     number: "03",
     title: "Peça e pague",
     description:
-      "Pague pelo site com Pix ou cartão, pelo Mercado Pago. A entrega a gente combina com você no WhatsApp, e a nossa equipe imprime a sua escultura.",
+      "Pague pelo site, no Pix ou no cartão, com o frete calculado pelo CEP. A nossa equipe imprime a sua escultura e você acompanha cada etapa em Meus pedidos.",
   },
 ];

@@ -232,7 +232,7 @@ Os status são `Novo → Confirmado → Em produção → Pronto → Entregue` (
 
 ## Pagamento (Mercado Pago)
 
-O cliente paga o pedido pelo Checkout Pro (Pix, cartão em até 6x, saldo). Pagamento aprovado com o valor certo confirma o pedido sozinho; o frete continua no WhatsApp. O servidor sempre confere o pagamento no Mercado Pago (o aviso e o navegador não decidem nada). Fluxo, telas, segurança, variáveis e como ligar em [`mercado-pago.md`](mercado-pago.md). Exige a migration `0006_pagamentos.sql`.
+O cliente paga o pedido pelo Checkout Pro (Pix, cartão em até 6x, saldo). Pagamento aprovado com o valor certo (já com o frete da tabela por CEP, [`frete.md`](frete.md)) confirma o pedido sozinho. O servidor sempre confere o pagamento no Mercado Pago (o aviso e o navegador não decidem nada). Fluxo, telas, segurança, variáveis e como ligar em [`mercado-pago.md`](mercado-pago.md). Exige a migration `0006_pagamentos.sql`.
 
 ## Vouchers e promoção
 

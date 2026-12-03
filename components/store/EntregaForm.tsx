@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { site } from "@/content/site";
 import { api } from "@/lib/loja/api";
+import { formatCents } from "@/lib/loja/estimativa";
+import { shippingFor } from "@/lib/loja/frete";
 import { cn } from "@/lib/cn";
 import { BR_STATES, DELIVERY_LABEL, formatCep, type Address, type DeliveryMethod } from "@/lib/loja/tipos";
 
@@ -61,8 +64,11 @@ const maskCep = (raw: string) => {
 };
 
 const methods: { id: DeliveryMethod; hint: string }[] = [
-  { id: "entrega", hint: "Combinamos o envio e o prazo com você no WhatsApp." },
-  { id: "retirada", hint: `Você busca com a gente em ${site.address.city} - ${site.address.region}.` },
+  { id: "entrega", hint: "Frete calculado pelo CEP e pago junto com o pedido." },
+  {
+    id: "retirada",
+    hint: `Sem frete. Você busca com a gente em ${site.address.city} - ${site.address.region}, quando a escultura ficar pronta.`,
+  },
 ];
 
 /**
@@ -88,6 +94,7 @@ export function EntregaForm({
     latest.current = value;
   });
   const lastCep = useRef("");
+  const shipping = shippingFor(value.delivery, value.cep);
 
   function changeCep(raw: string) {
     const masked = maskCep(raw);
@@ -228,6 +235,18 @@ export function EntregaForm({
                 </option>
               ))}
             </SelectField>
+          </div>
+          {/* sempre na página: o leitor de tela anuncia o frete quando o CEP fica completo */}
+          <div aria-live="polite">
+            {shipping && (
+              <p className="rounded-soft bg-pearl p-3 text-sm">
+                Frete para <strong>{shipping.label}</strong>: <strong>{formatCents(shipping.cents)}</strong>, pago junto com
+                o pedido.{" "}
+                <Link href="/entrega-e-frete" target="_blank" className="font-semibold text-pink-deep underline underline-offset-4">
+                  Ver a tabela de frete<span className="sr-only"> (abre em nova aba)</span>
+                </Link>
+              </p>
+            )}
           </div>
         </div>
       )}

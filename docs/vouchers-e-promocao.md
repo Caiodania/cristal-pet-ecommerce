@@ -30,7 +30,7 @@ No pedido, a escultura do voucher aparece como **"Mini 10 cm"**, com "Grátis (v
 - O tamanho Mini só existe com voucher: ninguém cria uma prévia nesse tamanho, e o banco recusa um pedido com Mini sem voucher (ou com duas). A Mini é gravada sempre a R$ 0.
 - O uso é gravado **na mesma transação** do pedido (`create_order`, com a linha do voucher travada): dois pedidos ao mesmo tempo não passam do número de usos, e um pedido recusado não deixa nada para trás.
 - O carrinho confere o código antes (`POST /api/vouchers/check`, com poucas tentativas por rede e por conta: ninguém descobre códigos tentando) e o pedido confere de novo.
-- O frete não entra no voucher: continua combinado no WhatsApp.
+- O frete não entra no voucher: na entrega, o cliente paga só o frete pelo site (tabela por CEP, [`frete.md`](frete.md)); na retirada, não paga nada.
 
 O tamanho do presente está em [`content/estatua.ts`](../content/estatua.ts) (`voucherSize`: id `mini`, 10 cm). O id `mini` também está na `create_order` da migration: se mudar um, mude o outro.
 
@@ -50,7 +50,7 @@ Só saem cartões de códigos que ainda valem. **Pedido cancelado não devolve o
 
 "Um código só" continua para o caso de um código com nome próprio que vale para várias pessoas (ex.: sorteio).
 
-**O pedido de presente não tem custo:** só a escultura do voucher dá R$ 0, sem pagamento; o cliente envia o pedido pelo WhatsApp para combinar a entrega (a mensagem já diz "escultura de presente (voucher)" e "Total: grátis"). **O frete não entra no voucher**: se for entrega, continua combinado no WhatsApp. Se o presente for 100% sem custo, combine retirada ou o frete por conta da loja.
+**O pedido de presente:** a escultura do voucher sai a R$ 0. **O frete não entra no voucher**: com entrega, o cliente paga só o frete pelo site, no Mercado Pago; com retirada, o pedido fica em R$ 0, sem pagamento, e a tela final diz que não há nada a pagar (sem passar pelo WhatsApp). Para um presente 100% sem custo com entrega, baixe o valor da faixa em `content/frete.ts` ou combine a retirada.
 
 ## Promoção: leve 2, a partir da 2ª sai com 10%
 

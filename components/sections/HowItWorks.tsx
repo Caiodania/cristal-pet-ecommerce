@@ -1,10 +1,10 @@
-import { FaCamera, FaWandMagicSparkles, FaWhatsapp } from "react-icons/fa6";
+import { FaCamera, FaCreditCard, FaWandMagicSparkles } from "react-icons/fa6";
 import { Card } from "@/components/ui/Card";
 import { Bubbles } from "@/components/ui/decor";
 import { Accent, Section, SectionHeader } from "@/components/ui/Section";
 import { passos, previewsPerAccount } from "@/content/estatua";
 
-const icons = [FaCamera, FaWandMagicSparkles, FaWhatsapp];
+const icons = [FaCamera, FaWandMagicSparkles, FaCreditCard];
 const iconColors = ["bg-gold text-navy", "bg-pink-deep text-white", "bg-navy text-gold"];
 
 /**

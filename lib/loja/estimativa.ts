@@ -1,6 +1,6 @@
 // Cálculo da estimativa do pedido. Função pura, usada nos dois lados: o site
 // mostra o valor; o servidor RECALCULA ao gravar o pedido e ignora o que o
-// navegador mandou. O valor final é sempre combinado no WhatsApp.
+// navegador mandou. O frete da entrega é somado à parte (lib/loja/frete.ts).
 
 import { catalog as defaultCatalog, type Catalog } from "../../content/estatua";
 import { portraitCatalog, type PortraitCatalog } from "../../content/quadros";

@@ -63,6 +63,19 @@ export type Address = {
   state: string;
 };
 
+/**
+ * O frete do pedido, calculado pelo CEP na hora do pedido (tabela em
+ * content/frete.ts). Fica gravado com o rótulo e o valor daquele dia: mudar a
+ * tabela depois não muda pedidos antigos.
+ */
+export type Shipping = {
+  /** Id da faixa da tabela (local, sp, sul-sudeste, brasil). */
+  zoneId: string;
+  /** Como aparece para o cliente: "Estado de São Paulo". */
+  label: string;
+  cents: number;
+};
+
 export const BR_STATES = [
   "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
   "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
@@ -292,12 +305,16 @@ export type OrderDto = {
   createdAt: string;
   customerName?: string;
   city?: string;
-  /** Total estimado; null = valor a combinar no WhatsApp. */
+  /** Total a pagar, já com o frete; null = valor a combinar (quadros sem preço). */
   estimateCents: number | null;
   /** Desconto da promoção (a partir da 2ª escultura). */
   discountCents: number;
   /** Voucher usado no pedido (a escultura de presente é o item no tamanho Mini). */
   voucherCode?: string;
+  /** Entrega ou retirada. */
+  deliveryMethod?: DeliveryMethod;
+  /** Frete da entrega (ausente na retirada e nos pedidos de antes do frete no site). */
+  shipping?: Shipping;
   items: OrderItemDto[];
   timeline: OrderEventDto[];
   /** O último pagamento conhecido (ausente = ainda não pagou nem tentou). */

@@ -1,4 +1,4 @@
-import { FaHeart, FaPrint, FaWhatsapp } from "react-icons/fa6";
+import { FaHeart, FaPrint, FaShieldHeart } from "react-icons/fa6";
 import { Card } from "@/components/ui/Card";
 import { Accent, Section, SectionHeader } from "@/components/ui/Section";
 
@@ -14,9 +14,9 @@ const benefits = [
     text: "A peça é impressa pela nossa própria equipe, a partir do modelo 3D gerado com a foto.",
   },
   {
-    Icon: FaWhatsapp,
-    title: "Atendimento direto no WhatsApp",
-    text: "Você fala com a gente do início ao fim: tira dúvidas, acompanha o pedido e combina a entrega numa conversa.",
+    Icon: FaShieldHeart,
+    title: "Tudo pelo site, com segurança",
+    text: "Você vê a prévia, calcula o frete pelo CEP e paga no Pix ou no cartão pelo Mercado Pago. O andamento fica na sua conta, em Meus pedidos.",
   },
 ];
 const iconColors = ["bg-pink-mist text-pink-deep", "bg-gold-mist text-gold-deep", "bg-pearl text-navy"];

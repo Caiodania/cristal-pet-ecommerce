@@ -783,7 +783,8 @@ export function Vouchers() {
           <p className="mt-1 max-w-3xl text-ink-soft">
             Presentes para os seus clientes: cada voucher vale uma escultura de 10 cm, de graça (tamanho que não é vendido
             na loja). Gere os códigos, entregue (WhatsApp, cartão impresso ou a lista) e marque para quem foi. No carrinho, o
-            cliente escolhe qual das esculturas dele sai em 10 cm; o frete continua combinado no WhatsApp.
+            cliente escolhe qual das esculturas dele sai em 10 cm. O frete não entra no voucher: na entrega, o cliente paga só
+            o frete pelo site; na retirada, não paga nada.
           </p>
         </div>
 

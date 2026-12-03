@@ -85,9 +85,11 @@ export function SummaryCard({ chosen, photoUrl, previewUrl }: SummaryCardProps) 
           <strong>{complete ? formatCents(total ?? null) : "—"}</strong>
         </p>
         <p className="mt-1 text-xs text-ink-soft">
-          {complete && formatInstallments(total ?? null)
-            ? `À vista ou ${formatInstallments(total ?? null)}. O frete é combinado no WhatsApp.`
-            : "O valor final é combinado no WhatsApp."}
+          {!complete
+            ? "Escolha as opções para ver o valor."
+            : total === null || total === undefined
+              ? "O valor final é combinado no WhatsApp."
+              : `${formatInstallments(total) ? `À vista ou ${formatInstallments(total)}. ` : ""}O frete é calculado pelo CEP, no carrinho.`}
         </p>
         {promo && <p className="mt-2 text-xs font-bold text-pink-deep">{promo.headline}.</p>}
       </div>

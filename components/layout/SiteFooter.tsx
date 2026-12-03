@@ -45,7 +45,7 @@ export function SiteFooter() {
             </Link>
             <p className="mt-4 max-w-xs font-semibold">{site.tagline}.</p>
             <p className="mt-2 max-w-xs text-sm">
-              Envie a foto, veja a prévia e peça. Pagamento pelo site (Pix ou cartão) e entrega combinada no WhatsApp.
+              Envie a foto, veja a prévia e peça. Tudo pelo site: frete pelo CEP e pagamento no Pix ou no cartão.
             </p>
           </div>
 

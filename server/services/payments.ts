@@ -6,8 +6,8 @@
 //   2. o Mercado Pago avisa o servidor (handleNotification) e devolve o cliente
 //      à página do pedido, que pede uma conferência (syncOrderPayment);
 //   3. pagamento aprovado com o valor certo → o pedido passa sozinho de "Novo"
-//      para "Confirmado" e o dono vê no painel. O frete, se houver entrega,
-//      continua combinado no WhatsApp.
+//      para "Confirmado" e o dono vê no painel. O frete da entrega (tabela por
+//      CEP, content/frete.ts) já está no total e vai como uma linha própria.
 //
 // Segurança: nada do que chega do navegador ou do aviso decide o pagamento. O
 // servidor sempre busca o pagamento no Mercado Pago, com o Access Token, e
@@ -38,22 +38,33 @@ export function checkoutItems(order: OrderRecord): CheckoutItem[] {
   const total = order.estimateCents ?? 0;
   const paid = order.items.filter((item) => (item.unitCents ?? 0) > 0);
   const sum = paid.reduce((s, item) => s + (item.unitCents ?? 0), 0);
-  if (order.discountCents === 0 && sum === total) {
-    return paid.map((item) => ({
-      id: item.id,
-      title: `${productLabel(item)} ${item.petName ? `de ${item.petName}` : "do seu pet"}`,
-      description: productDetails(item),
-      unitCents: item.unitCents ?? 0,
-    }));
+  const shipping = order.shipping && order.shipping.cents > 0 ? order.shipping : undefined;
+  const freight: CheckoutItem[] = shipping
+    ? [{ id: "frete", title: `Frete (${shipping.label})`, description: "Entrega no endereço do pedido", unitCents: shipping.cents }]
+    : [];
+  if (order.discountCents === 0 && sum + (shipping?.cents ?? 0) === total) {
+    return [
+      ...paid.map((item) => ({
+        id: item.id,
+        title: `${productLabel(item)} ${item.petName ? `de ${item.petName}` : "do seu pet"}`,
+        description: productDetails(item),
+        unitCents: item.unitCents ?? 0,
+      })),
+      ...freight,
+    ];
   }
-  // Com desconto (ou presente do voucher), uma linha só com o total: o Mercado
-  // Pago não aceita item negativo e o detalhe fica na página do pedido.
+  // Com desconto, uma linha só com o total: o Mercado Pago não aceita item
+  // negativo e o detalhe fica na página do pedido.
   const names = order.items.map((item) => item.petName).filter(Boolean);
+  const extras = [
+    order.discountCents ? `com ${formatCents(order.discountCents)} de desconto` : "",
+    shipping ? `frete de ${formatCents(shipping.cents)} incluso` : "",
+  ].filter(Boolean);
   return [
     {
       id: order.code,
       title: `Pedido ${order.code} · AUmor de Patas`,
-      description: `${order.items.length} ${order.items.length === 1 ? "item" : "itens"}${names.length ? ` (${names.join(", ")})` : ""}${order.discountCents ? `, com ${formatCents(order.discountCents)} de desconto` : ""}`,
+      description: `${order.items.length} ${order.items.length === 1 ? "item" : "itens"}${names.length ? ` (${names.join(", ")})` : ""}${extras.length ? `, ${extras.join(", ")}` : ""}`,
       unitCents: total,
     },
   ];

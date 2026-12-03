@@ -155,11 +155,19 @@ export const ADDRESS = {
   state: "sp",
 };
 
-/** Dados de entrega de um cliente de teste (entrega no endereço). */
+/** Dados de entrega de um cliente de teste (entrega no endereço, em Indaiatuba: frete da faixa "local"). */
 export const CUSTOMER = {
   name: "Maria Souza",
   phone: "(19) 99999-1234",
   delivery: "entrega",
   address: ADDRESS,
+  notes: "Presente",
+};
+
+/** O mesmo cliente, retirando com a loja: sem frete (o total é só o das esculturas). */
+export const PICKUP = {
+  name: "Maria Souza",
+  phone: "(19) 99999-1234",
+  delivery: "retirada",
   notes: "Presente",
 };

@@ -7,6 +7,7 @@
 // (TODO-CLIENTE).
 
 import { formatCents } from "../lib/loja/estimativa";
+import { shippingZones } from "../lib/loja/frete";
 import { catalog, previewsPerAccount } from "./estatua";
 import { promo } from "./promocao";
 import { site } from "./site";
@@ -16,6 +17,9 @@ const sizesAndPrices = catalog.sizes
   .map((s) => `${s.label}${s.cm ? ` (${s.cm} cm)` : ""}, ${formatCents(s.priceCents)}`)
   .join("; ")
   .replace(/; (?=[^;]*$)/, " e ");
+/** "de R$ 10,00 a R$ 50,00 conforme a região" (a tabela fica em content/frete.ts) */
+const fretePrices = shippingZones().map((z) => z.priceCents);
+const freteRange = `de ${formatCents(Math.min(...fretePrices))} a ${formatCents(Math.max(...fretePrices))} conforme a região`;
 const installmentsNote = catalog.installments ? `, à vista ou em até ${catalog.installments}x sem juros` : "";
 
 export type FaqItem = { question: string; answer: string };
@@ -24,11 +28,11 @@ export const faq: FaqItem[] = [
   {
     question: "Como funciona o pedido da escultura?",
     answer:
-      "Você escolhe as opções, cria uma conta grátis, envia a foto do seu pet e vê a prévia da escultura. Se gostar, adiciona ao carrinho, envia o pedido e paga pelo site (Pix ou cartão, pelo Mercado Pago). A entrega a gente combina com você no WhatsApp.",
+      "Tudo pelo site. Você escolhe as opções, cria uma conta grátis, envia a foto do seu pet e vê a prévia da escultura. Se gostar, adiciona ao carrinho, informa o endereço (o frete é calculado pelo CEP) ou escolhe retirar com a gente, e paga no Pix ou no cartão, pelo Mercado Pago. Depois é só acompanhar em \"Meus pedidos\".",
   },
   {
     question: "Quanto custa a escultura? Quais são os tamanhos?",
-    answer: `O preço depende só do tamanho (o tipo e a cor não mudam o valor): ${sizesAndPrices}${installmentsNote}. O frete é combinado com você pelo WhatsApp.`,
+    answer: `O preço depende só do tamanho (o tipo e a cor não mudam o valor): ${sizesAndPrices}${installmentsNote}. O frete é calculado pelo CEP no carrinho, ${freteRange}, e a retirada em ${site.address.city} não tem frete.`,
   },
   ...(promo
     ? [
@@ -51,7 +55,7 @@ export const faq: FaqItem[] = [
   {
     question: "A prévia é igual à escultura final?",
     answer:
-      "A prévia é uma representação de como a escultura vai ficar. Antes de imprimir, conferimos tudo com você pelo WhatsApp, e o lado do pet que a foto não mostra é estimado.",
+      "A prévia é uma representação de como a escultura vai ficar: a peça segue a pose, a cor e o nome que você escolheu, e o lado do pet que a foto não mostra é estimado. Se algo precisar de ajuste antes da impressão, a nossa equipe fala com você.",
   },
   {
     question: "Quem faz a escultura?",
@@ -61,12 +65,12 @@ export const faq: FaqItem[] = [
   {
     question: "Como é feito o pagamento?",
     answer:
-      "Pelo site, com o Mercado Pago: Pix, cartão de crédito em até 6x ou saldo da conta. Os dados do cartão são digitados na página segura do Mercado Pago: a loja não vê nem guarda esses dados. O frete, se houver entrega, é combinado com você no WhatsApp.",
+      "Pelo site, com o Mercado Pago: Pix, cartão de crédito em até 6x ou saldo da conta. Os dados do cartão são digitados na página segura do Mercado Pago: a loja não vê nem guarda esses dados. O frete da entrega já entra no mesmo pagamento.",
   },
   {
     question: "E o prazo e a entrega?",
     answer:
-      "Depois do pagamento, informamos o prazo de produção e combinamos a entrega com você pelo WhatsApp.",
+      `Depois do pagamento, a escultura entra na produção e cada etapa aparece em "Meus pedidos". Na entrega, ela segue para o endereço do pedido, com o frete já pago no site; na retirada, avisamos quando estiver pronta para buscar em ${site.address.city}. Os valores do frete por região estão na página "Entrega e frete".`,
   },
   {
     question: "Preciso criar conta? Quantas prévias posso gerar?",
@@ -79,6 +83,6 @@ export const faq: FaqItem[] = [
   },
   {
     question: "Como acompanho o meu pedido?",
-    answer: `Em "Meus pedidos", na sua conta, você vê todos os pedidos e o andamento de cada um, em qualquer aparelho. O link que enviamos no WhatsApp também abre o pedido direto. Para falar com a gente: WhatsApp ${site.whatsapp.display}, ${site.hoursSentence}.`,
+    answer: `Em "Meus pedidos", na sua conta, você vê todos os pedidos e o andamento de cada um, em qualquer aparelho. Se tiver alguma dúvida, fale com a gente pelo WhatsApp ${site.whatsapp.display}, ${site.hoursSentence}.`,
   },
 ];

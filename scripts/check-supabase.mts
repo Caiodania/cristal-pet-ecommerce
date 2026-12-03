@@ -174,6 +174,13 @@ try {
   step("banco: a mesma prévia em outro pedido é recusada (unique)", again.status === 409, `status ${again.status}`);
   const lookup = await call("GET", `/api/orders/${created.orderCode}?t=${order.data.token}`);
   step("banco: o cliente lê o pedido com o token", lookup.status === 200 && lookup.data.items?.length === 1, JSON.stringify(lookup.data).slice(0, 200));
+  // o frete é guardado dentro do JSON do endereço (sem migration): tem de voltar inteiro
+  const itemsCents = (lookup.data.items ?? []).reduce((sum: number, i: { unitCents?: number }) => sum + (i.unitCents ?? 0), 0);
+  step(
+    "banco: o frete do CEP volta gravado e está somado no total",
+    lookup.data.shipping?.zoneId === "local" && lookup.data.shipping?.cents > 0 && lookup.data.estimateCents === itemsCents - (lookup.data.discountCents ?? 0) + lookup.data.shipping?.cents,
+    JSON.stringify({ shipping: lookup.data.shipping, estimateCents: lookup.data.estimateCents, itemsCents }),
+  );
   const mine = await call("GET", "/api/me/orders", { cookie });
   step("conta: 'meus pedidos' lista o pedido da conta", mine.status === 200 && mine.data.orders?.[0]?.code === created.orderCode, JSON.stringify(mine.data).slice(0, 200));
 
@@ -194,7 +201,7 @@ try {
   const detail = await call("GET", `/api/admin/orders/${orderId}`, { cookie: admin });
   step(
     "painel: o pedido traz o endereço completo, o WhatsApp e as fotos para baixar",
-    detail.data.address?.street === "Rua México" && detail.data.address?.cep === "13330000" && detail.data.customerPhone === "19999991234" && !!detail.data.items?.[0]?.photoDownloadUrl,
+    detail.data.address?.street === "Rua México" && detail.data.address?.cep === "13330000" && !("frete" in (detail.data.address ?? {})) && detail.data.customerPhone === "19999991234" && !!detail.data.items?.[0]?.photoDownloadUrl,
     JSON.stringify(detail.data).slice(0, 300),
   );
   if (detail.data.items?.[0]?.photoDownloadUrl) {

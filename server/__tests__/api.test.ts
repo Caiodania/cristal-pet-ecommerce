@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { frete } from "../../content/frete";
 import {
   CUSTOMER,
   DEFAULT_USER,
@@ -278,8 +279,10 @@ describe("pedido", () => {
     assert.equal(res.status, 201);
     assert.match(res.body.order.code, /^CP-[A-HJ-NP-Z2-9]{6}$/);
     assert.ok(res.body.token.length >= 30);
-    // o preço vem do catálogo (Média = R$ 240,00), não do que o navegador mandou
-    assert.equal(res.body.order.estimateCents, 24000);
+    // o preço vem do catálogo (Média = R$ 240,00) e o frete da tabela pelo CEP (Indaiatuba), não do que o navegador mandou
+    const local = frete.zones.find((z) => z.id === "local")!.priceCents;
+    assert.deepEqual(res.body.order.shipping, { zoneId: "local", label: "Indaiatuba", cents: local });
+    assert.equal(res.body.order.estimateCents, 24000 + local);
     assert.equal(res.body.order.items[0].unitCents, 24000);
     assert.equal(res.body.order.status, "new");
     assert.equal(res.body.order.items[0].poseId, "sentado");

@@ -4,7 +4,7 @@
 import { site } from "../../content/site";
 import { buildWhatsAppUrl } from "../whatsapp";
 import { formatCents, formatInstallments } from "./estimativa";
-import { paymentMethodLabel, type ItemConfig } from "./tipos";
+import type { ItemConfig, Shipping } from "./tipos";
 import { isVoucherGift, productDetails, productLabel } from "./produtos";
 
 function describe(item: ItemConfig): string {
@@ -16,7 +16,10 @@ function lines(items: ItemConfig[]): string[] {
   return items.map((item, i) => `${i + 1}. 1x ${describe(item)}`);
 }
 
-/** Pedido já gravado no site: leva o código e o link de acompanhamento. */
+/**
+ * Plano B, quando o pagamento pelo site está desligado: o pedido já foi gravado
+ * e a mensagem leva o código, o total (com o frete) e o link de acompanhamento.
+ */
 export function orderMessage(input: {
   code: string;
   items: ItemConfig[];
@@ -25,29 +28,23 @@ export function orderMessage(input: {
   /** Desconto da promoção da 2ª escultura. */
   discountCents?: number;
   voucherCode?: string;
-  /** Já pago pelo site (Mercado Pago): a conversa é só para combinar a entrega. */
-  paid?: { cents: number; method?: string };
+  /** Frete da entrega (já somado em `estimateCents`). */
+  shipping?: Shipping;
 }): string {
-  const method = paymentMethodLabel(input.paid?.method);
-  // só a escultura do voucher: nada a pagar, a conversa é para combinar a entrega
+  // só a escultura do voucher, com retirada: nada a pagar
   const gift = input.estimateCents === 0 && !!input.voucherCode;
   return [
-    input.paid
-      ? "Olá! Fiz e paguei um pedido personalizado do meu pet pelo site. Quero combinar a entrega."
-      : gift
-        ? "Olá! Fiz pelo site o pedido da escultura de presente (voucher). Quero combinar a entrega."
-        : "Olá! Fiz um pedido personalizado do meu pet pelo site.",
+    gift ? "Olá! Fiz pelo site o pedido da escultura de presente (voucher)." : "Olá! Fiz um pedido personalizado do meu pet pelo site.",
     "",
     `Pedido: ${input.code}`,
     ...lines(input.items),
     "",
     ...(input.voucherCode ? [`Voucher ${input.voucherCode}: escultura de 10 cm de presente`] : []),
     ...(input.discountCents ? [`Desconto da 2ª escultura: − ${formatCents(input.discountCents)}`] : []),
-    input.paid
-      ? `Pago no site: ${formatCents(input.paid.cents)} (Mercado Pago${method ? `, ${method}` : ""})`
-      : gift
-        ? "Total: grátis (voucher)"
-        : input.estimateCents === null
+    ...(input.shipping ? [`Frete (${input.shipping.label}): ${formatCents(input.shipping.cents)}`] : []),
+    gift
+      ? "Total: grátis (voucher)"
+      : input.estimateCents === null
         ? `Valor: ${formatCents(null)} (a combinar aqui)`
         : `Total: ${formatCents(input.estimateCents)} à vista${formatInstallments(input.estimateCents) ? ` ou ${formatInstallments(input.estimateCents)}` : ""}`,
     `Acompanhar: ${input.trackUrl}`,
