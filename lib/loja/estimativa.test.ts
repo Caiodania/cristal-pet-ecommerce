@@ -19,7 +19,8 @@ const priced: Catalog = {
   ],
   colors: [{ id: "x", label: "X", description: "", swatch: "#000000", finish: "fosco", filament: "PLA X" }],
   retiredColors: [{ id: "velha", label: "Velha", description: "", swatch: "#ffffff", finish: "fosco", filament: "PLA V" }],
-  voucherSize: { id: "mini", label: "Mini", cm: 5 },
+  legacyVoucherSize: { id: "mini", label: "Mini", cm: 5 },
+  voucherDiscountPct: 10,
   secondPieceDiscountPct: null,
   installments: null,
 };
@@ -59,7 +60,7 @@ describe("estimate", () => {
     assert.deepEqual(result, {
       unitCents: [10000, 21500],
       discountCents: 0,
-      voucherIndex: null,
+      voucherDiscountCents: 0,
       discountedIndexes: [],
       totalCents: 31500,
     });
@@ -108,37 +109,52 @@ describe("estimate", () => {
   });
 });
 
-describe("voucher (uma escultura de 10 cm de presente)", () => {
+describe("voucher (10% de desconto nas esculturas)", () => {
   const withOffer = { ...priced, secondPieceDiscountPct: 10 };
 
-  it("a escultura escolhida sai a 0, qualquer que seja o tamanho escolhido antes", () => {
-    const one = estimate([item("g")], withOffer, undefined, { voucherIndex: 0 });
-    assert.deepEqual(one.unitCents, [0]);
-    assert.equal(one.voucherIndex, 0);
-    assert.equal(one.totalCents, 0);
-    // é a escolhida, não a mais cara: as outras continuam no preço delas
-    const two = estimate([item("g"), item("p")], withOffer, undefined, { voucherIndex: 1 });
-    assert.deepEqual(two.unitCents, [20000, 0]);
-    assert.equal(two.totalCents, 20000);
+  it("desconta 10% do valor das esculturas", () => {
+    const one = estimate([item("g")], withOffer, undefined, { voucher: true });
+    assert.deepEqual(one.unitCents, [20000]);
+    assert.equal(one.voucherDiscountCents, 2000);
+    assert.equal(one.totalCents, 18000);
+    // sem voucher, nada muda
+    assert.equal(estimate([item("g")], withOffer).voucherDiscountCents, 0);
   });
 
-  it("a de presente não conta para a promoção; as compradas, sim", () => {
-    // 3 esculturas, a de 20000 vira o presente: das compradas (10000, 10000), a 2ª ganha 10%
-    const result = estimate([item("p"), item("g"), item("p")], withOffer, undefined, { voucherIndex: 1 });
+  it("vem por cima da promoção da 2ª escultura, no valor que sobra", () => {
+    // 20000 + 10000; promoção: 10% de 10000 = 1000; voucher: 10% de 29000 = 2900
+    const result = estimate([item("g"), item("p")], withOffer, undefined, { voucher: true });
     assert.equal(result.discountCents, 1000);
-    assert.deepEqual(result.discountedIndexes, [2]);
-    assert.equal(result.totalCents, 20000 - 1000);
-    // 2 esculturas e uma é o presente: a outra, sozinha, não tem "2ª"
-    assert.equal(estimate([item("p"), item("g")], withOffer, undefined, { voucherIndex: 0 }).discountCents, 0);
+    assert.equal(result.voucherDiscountCents, 2900);
+    assert.equal(result.totalCents, 30000 - 1000 - 2900);
   });
 
-  it("o presente é uma escultura: não vale para quadro nem posição que não existe", () => {
+  it("não desconta quadros", () => {
     const portrait = { productType: "quadro" as const, sizeId: "30x40", styleId: "aquarela", frameId: "natural" };
-    assert.throws(() => estimate([portrait], priced, undefined, { voucherIndex: 0 }), /escultura/);
-    assert.throws(() => estimate([item("p")], priced, undefined, { voucherIndex: 3 }), /escultura/);
+    const portraits = {
+      ...portraitCatalog,
+      sizes: portraitCatalog.sizes.map((s) => ({ ...s, priceCents: 8000 })),
+      styles: portraitCatalog.styles.map((s) => ({ ...s, priceDeltaCents: 0 })),
+      frames: portraitCatalog.frames.map((f) => ({ ...f, priceDeltaCents: 0 })),
+    };
+    const mixed = estimate([item("p"), portrait], priced, portraits, { voucher: true });
+    assert.equal(mixed.voucherDiscountCents, 1000);
+    assert.equal(mixed.totalCents, 10000 + 8000 - 1000);
+    // só quadro: o voucher não tem o que descontar
+    assert.equal(estimate([portrait], priced, portraits, { voucher: true }).voucherDiscountCents, 0);
   });
 
-  it("o tamanho Mini (do voucher) não é vendido: não tem preço próprio", () => {
+  it("a loja: Grande + Pequena com voucher (R$ 299 + R$ 199 − 19,90 − 47,81 = R$ 430,29)", () => {
+    const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege" });
+    const result = estimate([real("grande"), real("pequena")], undefined, undefined, { voucher: true });
+    assert.equal(result.discountCents, 1990);
+    assert.equal(result.voucherDiscountCents, 4781);
+    assert.equal(result.totalCents, 43029);
+    // uma Média sozinha: R$ 240 − R$ 24 = R$ 216
+    assert.equal(estimate([real("media")], undefined, undefined, { voucher: true }).totalCents, 21600);
+  });
+
+  it("o tamanho Mini (o antigo presente do voucher) não é vendido: não tem preço", () => {
     assert.equal(priceItem(item("mini"), priced).ok, false);
     assert.equal(priceItem({ sizeId: "mini", poseId: "sentado", colorId: "bege" }).ok, false);
   });
@@ -183,7 +199,7 @@ describe("formatInstallments", () => {
     assert.equal(formatInstallments(null), null);
     assert.equal(formatInstallments(19900, null), null);
     assert.equal(formatInstallments(19900, 1), null);
-    // pedido de graça (voucher): sem parcela de R$ 0,00
+    // pedido de graça (os presentes antigos do voucher): sem parcela de R$ 0,00
     assert.equal(formatInstallments(0), null);
   });
 });

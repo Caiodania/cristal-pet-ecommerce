@@ -1,6 +1,6 @@
 # Arquivo 3D da escultura com o Meshy
 
-**Estado:** ligado. O adaptador [`server/providers/meshy.ts`](../server/providers/meshy.ts) transforma a imagem aprovada da escultura num **STL pronto para o fatiador**: em pé (Z para cima), com a base apoiada em Z = 0 e **na altura da peça** (Mini 10 cm, Pequena 15 cm, Média 20 cm, Grande 25 cm). Conferido com uma tarefa real em 20/11/2026: uma escultura levou cerca de 1 minuto e 20 créditos, e o STL saiu com 150,0 mm de altura.
+**Estado:** ligado. O adaptador [`server/providers/meshy.ts`](../server/providers/meshy.ts) transforma a imagem aprovada da escultura num **STL pronto para o fatiador**: em pé (Z para cima), com a base apoiada em Z = 0 e **na altura da peça** (Pequena 15 cm, Média 20 cm, Grande 25 cm; e Mini 10 cm nos pedidos antigos do voucher). Conferido com uma tarefa real em 20/11/2026: uma escultura levou cerca de 1 minuto e 20 créditos, e o STL saiu com 150,0 mm de altura.
 
 ## Ativar na Netlify
 

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { catalog } from "@/content/estatua";
 import { forgetVoucher, rememberVoucherFromUrl, useSavedVoucher } from "@/lib/loja/voucher-guardado";
 
 /**
  * Quem chega pelo link do voucher (…?voucher=AUMOR-XXXXXXXX) vê, em todas as páginas
- * da loja, que o presente está guardado e o que fazer. O carrinho aplica o código
+ * da loja, que o desconto está guardado e o que fazer. O carrinho aplica o código
  * sozinho. Some quando o pedido sai ou quando a pessoa tira o voucher.
  */
 export function VoucherBanner() {
@@ -27,8 +28,8 @@ export function VoucherBanner() {
         <p>
           <strong>Voucher {code} guardado:</strong>{" "}
           {inCart
-            ? "com uma escultura no carrinho, ele entra sozinho no pedido e ela sai em 10 cm, de presente."
-            : "crie a escultura do seu pet (em qualquer tamanho). No carrinho, ela sai em 10 cm, de presente."}
+            ? `com uma escultura no carrinho, ele entra sozinho no pedido: ${catalog.voucherDiscountPct}% de desconto nas esculturas.`
+            : `crie a escultura do seu pet. No carrinho, você ganha ${catalog.voucherDiscountPct}% de desconto nas esculturas.`}
         </p>
         <span className="flex items-center gap-3">
           {!inCart && (

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
 import { Alert, Loading, formatDateTime } from "@/components/ui/Status";
+import { catalog } from "@/content/estatua";
 import { images } from "@/content/images";
 import { site } from "@/content/site";
 import { cn } from "@/lib/cn";
@@ -54,14 +55,17 @@ function VoucherStatusBadge({ status }: { status: VoucherStatus }) {
 
 // ───────── Mandar ao cliente ─────────
 
+/** O desconto do voucher (o mesmo para todos: `catalog.voucherDiscountPct`). */
+const PCT = catalog.voucherDiscountPct;
+
 /** O link que já leva o código: o carrinho do cliente aplica o voucher sozinho. */
 const voucherLink = (code: string) => `${window.location.origin}/personalizar?voucher=${encodeURIComponent(code)}`;
 
 /** Texto pronto para o dono mandar ao cliente (ele escolhe o contato no WhatsApp). */
 function shareMessage(voucher: AdminVoucherDto): string {
   return [
-    `Olá! Você ganhou um presente da ${site.shortName}: uma escultura 3D de 10 cm do seu pet.`,
-    `Para usar, abra o link, crie a escultura do seu pet (pode escolher qualquer tamanho) e envie o pedido: no carrinho, ela sai em 10 cm, de graça.\n${voucherLink(voucher.code)}`,
+    `Olá! Você ganhou um voucher da ${site.shortName}: ${PCT}% de desconto na escultura 3D do seu pet.`,
+    `Para usar, abra o link, crie a escultura do seu pet e envie o pedido: o desconto já aparece no carrinho.\n${voucherLink(voucher.code)}`,
     `O código do seu voucher é ${voucher.code} (se precisar, digite no carrinho, em "Tenho um voucher").`,
     voucher.expiresAt ? `Vale até ${dateBr.format(new Date(voucher.expiresAt))}.` : "",
   ]
@@ -150,11 +154,11 @@ function VoucherCard({ voucher, host }: { voucher: AdminVoucherDto; host: string
         {/* eslint-disable-next-line @next/next/no-img-element -- impressão: a imagem precisa estar pronta antes do diálogo */}
         <img src={images.emblem.src} alt="" width={images.emblem.width} height={images.emblem.height} className="h-[11mm] w-auto" />
         <div>
-          <p className="text-[7pt] font-extrabold uppercase tracking-[0.2em] text-pink-deep">Vale-presente</p>
+          <p className="text-[7pt] font-extrabold uppercase tracking-[0.2em] text-pink-deep">Vale-desconto</p>
           <p className="font-display text-[11pt] font-extrabold leading-tight">{site.name}</p>
         </div>
       </div>
-      <p className="font-display text-[10.5pt] font-extrabold leading-tight">Uma escultura 3D do seu pet, de 10 cm</p>
+      <p className="font-display text-[10.5pt] font-extrabold leading-tight">{PCT}% de desconto na escultura 3D do seu pet</p>
       <p className="text-center font-display text-[16pt] font-extrabold leading-none tracking-wider text-navy">{voucher.code}</p>
       <ol className="grid list-decimal gap-[0.4mm] pl-[4mm] text-[7.5pt] leading-snug">
         <li>
@@ -375,13 +379,13 @@ function NewVouchers({
       <form onSubmit={submit} className="grid gap-4" aria-labelledby="novo-voucher">
         {mode === "batch" ? (
           <p className="text-sm text-ink-soft">
-            Gera de uma vez os códigos para você entregar: cada um vale para uma pessoa (uma escultura de 10 cm, de graça).
-            Depois é só copiar, imprimir os cartões ou mandar no WhatsApp.
+            Gera de uma vez os códigos para você entregar: cada um vale para uma pessoa ({PCT}% de desconto nas
+            esculturas). Depois é só copiar, imprimir os cartões ou mandar no WhatsApp.
           </p>
         ) : (
           <p className="text-sm text-ink-soft">
-            Um código com o nome que você quiser, que pode valer para várias pessoas (ex.: um sorteio ou uma ação no
-            Instagram). Cada conta usa uma vez.
+            Um código com o nome que você quiser, fácil de lembrar, que pode valer para várias pessoas (ex.: CRISTAL-NATAL,
+            para escrever no cartão da lembrancinha, num sorteio ou numa ação no Instagram). Cada conta usa uma vez.
           </p>
         )}
         <div className="grid gap-4 md:grid-cols-2">
@@ -416,7 +420,7 @@ function NewVouchers({
                 spellCheck={false}
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                hint="Em branco, o sistema gera um código difícil de adivinhar (AUMOR-XXXXXXXX)."
+                hint="Letras, números e hífen, de 4 a 24 (ex.: CRISTAL-NATAL). Em branco, o sistema gera um código difícil de adivinhar (AUMOR-XXXXXXXX)."
                 className="uppercase"
               />
               <TextField
@@ -428,7 +432,7 @@ function NewVouchers({
                 required
                 value={maxUses}
                 onChange={(e) => setMaxUses(e.target.value)}
-                hint="Cada conta usa uma vez. 1 = presente para uma pessoa só."
+                hint="Cada conta usa uma vez. 1 = para uma pessoa só."
               />
             </>
           )}
@@ -456,7 +460,7 @@ function NewVouchers({
       {created?.kind === "single" && (
         <div role="status" className="grid gap-3 rounded-soft border-2 border-gold bg-gold-mist p-4">
           <p className="font-semibold">
-            Voucher criado: 1 escultura de 10 cm de presente
+            Voucher criado: {PCT}% de desconto nas esculturas
             {created.voucher.maxUses > 1 ? `, para até ${created.voucher.maxUses} pessoas` : ""}.
           </p>
           <p className="break-all font-display text-3xl font-extrabold tracking-wide text-navy">{created.voucher.code}</p>
@@ -475,7 +479,7 @@ function NewVouchers({
         <div role="status" className="grid gap-3 rounded-soft border-2 border-gold bg-gold-mist p-4">
           <p className="font-semibold">
             {created.vouchers.length === 1 ? "1 código criado" : `${created.vouchers.length} códigos criados`} no lote{" "}
-            &quot;{created.vouchers[0].label}&quot;: cada um vale uma escultura de 10 cm para uma pessoa.
+            &quot;{created.vouchers[0].label}&quot;: cada um vale {PCT}% de desconto nas esculturas, para uma pessoa.
           </p>
           <ul className="grid max-h-48 gap-x-6 overflow-auto font-display font-extrabold tracking-wide text-navy sm:grid-cols-2 lg:grid-cols-3">
             {created.vouchers.map((v) => (
@@ -781,10 +785,9 @@ export function Vouchers() {
         <div>
           <h1 className="font-display text-3xl font-extrabold">Vouchers</h1>
           <p className="mt-1 max-w-3xl text-ink-soft">
-            Presentes para os seus clientes: cada voucher vale uma escultura de 10 cm, de graça (tamanho que não é vendido
-            na loja). Gere os códigos, entregue (WhatsApp, cartão impresso ou a lista) e marque para quem foi. No carrinho, o
-            cliente escolhe qual das esculturas dele sai em 10 cm. O frete não entra no voucher: na entrega, o cliente paga só
-            o frete pelo site; na retirada, não paga nada.
+            Descontos para os seus clientes: cada voucher vale {PCT}% de desconto nas esculturas do pedido (somado ao
+            desconto da 2ª escultura). Gere os códigos, entregue (WhatsApp, cartão impresso junto com a lembrancinha ou a
+            lista) e marque para quem foi. O frete não tem desconto.
           </p>
         </div>
 

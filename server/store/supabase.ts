@@ -141,6 +141,7 @@ function toOrder(r: Row): OrderRecord {
     discountCents: (r.discount_cents as number) ?? 0,
     voucherId: opt(r.voucher_id),
     voucherCode: opt(r.voucher_code),
+    voucherDiscountCents: (r.voucher_discount_cents as number | undefined) ?? 0,
     // pagamento (0006); antes da migration as colunas não existem e tudo fica vazio
     paymentProvider: opt(r.payment_provider),
     paymentId: opt(r.payment_id),
@@ -486,6 +487,8 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
           estimate_cents: input.estimateCents,
           discount_cents: input.discountCents,
           voucher_id: input.voucherId ?? null,
+          // coluna da 0008_voucher_desconto.sql (a create_order grava 0 sem voucher)
+          voucher_discount_cents: input.voucherDiscountCents,
           consent_at: input.consentAt,
         },
         p_items: input.items.map((i) => ({

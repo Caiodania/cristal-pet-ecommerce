@@ -6,12 +6,10 @@ import { TextField } from "@/components/ui/Field";
 import { ApiError, api } from "@/lib/loja/api";
 import { normalizeVoucherCode, type VoucherCheckDto } from "@/lib/loja/tipos";
 
-export type VoucherChoice = { id: string; title: string; details: string };
-
 /**
  * "Tenho um voucher" no carrinho. Confere o código no servidor (que diz se vale,
- * se venceu, se já foi usado). O voucher vale UMA escultura de 10 cm, de presente:
- * com o código aplicado, o cliente escolhe qual escultura do carrinho sai em 10 cm.
+ * se venceu, se já foi usado). O voucher dá um desconto (`pct`) nas esculturas do
+ * carrinho; o frete não tem desconto.
  * O pedido confere tudo de novo: isto só serve para mostrar o total certo.
  * Fica dentro do formulário do pedido: Enter aplica o código, não envia o pedido.
  */
@@ -19,17 +17,13 @@ export function VoucherField({
   applied,
   onApply,
   onRemove,
-  choices,
-  chosenId,
-  onChoose,
+  hasSculpture,
 }: {
   applied?: VoucherCheckDto;
   onApply: (voucher: VoucherCheckDto) => void;
   onRemove: () => void;
-  /** As esculturas do carrinho que podem virar a de 10 cm. */
-  choices: VoucherChoice[];
-  chosenId?: string;
-  onChoose: (id: string) => void;
+  /** O carrinho tem alguma escultura (o desconto do voucher vale só para elas). */
+  hasSculpture: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -37,49 +31,20 @@ export function VoucherField({
   const [error, setError] = useState<string>();
 
   if (applied) {
-    const chosen = choices.find((c) => c.id === chosenId) ?? choices[0];
     return (
-      <div className="grid gap-3 rounded-soft border-2 border-gold bg-gold-mist p-3">
+      <div className="grid gap-2 rounded-soft border-2 border-gold bg-gold-mist p-3">
         <div role="status" className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm">
-            <span className="font-bold">Voucher {applied.code}</span> aplicado: uma escultura de 10 cm de presente.
+            <span className="font-bold">Voucher {applied.code}</span> aplicado: {applied.pct}% de desconto nas esculturas.
           </p>
           <Button variant="ghost" size="sm" onClick={onRemove}>
             Remover<span className="sr-only"> o voucher</span>
           </Button>
         </div>
-        {choices.length === 0 ? (
+        {!hasSculpture && (
           <p className="text-sm font-semibold text-danger">
-            O voucher vale uma escultura de 10 cm: crie uma escultura e adicione ao carrinho.
+            O desconto do voucher vale para as esculturas: crie uma escultura e adicione ao carrinho.
           </p>
-        ) : choices.length === 1 ? (
-          <p className="text-sm">
-            A <strong>{chosen.title}</strong> sai em 10 cm, de graça. O tipo, a cor e o nome continuam os que você escolheu.
-          </p>
-        ) : (
-          <fieldset className="grid gap-2">
-            <legend className="mb-1 text-sm font-semibold">Qual escultura vai sair em 10 cm, de presente?</legend>
-            {choices.map((choice) => (
-              <label
-                key={choice.id}
-                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-soft border border-line bg-white p-3 text-sm has-[:checked]:border-navy has-[:checked]:ring-1 has-[:checked]:ring-navy"
-              >
-                <input
-                  type="radio"
-                  name="voucher-escultura"
-                  value={choice.id}
-                  checked={choice.id === chosen.id}
-                  onChange={() => onChoose(choice.id)}
-                  className="mt-0.5 size-4 shrink-0 accent-navy"
-                />
-                <span>
-                  <span className="block font-semibold">{choice.title}</span>
-                  <span className="block text-ink-soft">{choice.details}</span>
-                </span>
-              </label>
-            ))}
-            <p className="text-sm text-ink-soft">As outras seguem no tamanho que você escolheu.</p>
-          </fieldset>
         )}
       </div>
     );

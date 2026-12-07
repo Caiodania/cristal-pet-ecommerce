@@ -324,8 +324,6 @@ const routes: Route[] = [
         previewIds,
         customer: parseCustomer(body.customer),
         voucherCode: parseVoucherCode(body.voucherCode),
-        // qual prévia do carrinho vira a escultura Mini do voucher (o serviço confere)
-        voucherPreviewId: typeof body.voucherPreviewId === "string" ? body.voucherPreviewId : undefined,
       });
       return json({ order, token }, { status: 201 });
     },

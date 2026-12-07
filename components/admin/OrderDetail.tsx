@@ -652,6 +652,12 @@ function ShippingCard({ order }: { order: AdminOrderDto }) {
         </p>
       )}
       <div className="grid gap-1 border-t border-line pt-3">
+        {order.discountCents > 0 && (
+          <p className="flex justify-between gap-3 text-sm">
+            <span className="text-ink-soft">Desconto da 2ª escultura</span>
+            <span className="whitespace-nowrap">− {formatCents(order.discountCents)}</span>
+          </p>
+        )}
         {order.voucherCode && (
           <p className="flex justify-between gap-3 text-sm">
             <span className="text-ink-soft">
@@ -660,13 +666,13 @@ function ShippingCard({ order }: { order: AdminOrderDto }) {
                 {order.voucherCode}
               </Link>
             </span>
-            <span className="whitespace-nowrap">escultura de 10 cm grátis</span>
-          </p>
-        )}
-        {order.discountCents > 0 && (
-          <p className="flex justify-between gap-3 text-sm">
-            <span className="text-ink-soft">Desconto da 2ª escultura</span>
-            <span className="whitespace-nowrap">− {formatCents(order.discountCents)}</span>
+            <span className="whitespace-nowrap">
+              {order.voucherDiscountCents > 0
+                ? `− ${formatCents(order.voucherDiscountCents)}`
+                : order.items.some(isVoucherGift)
+                  ? "escultura de 10 cm grátis" // pedidos de antes de 07/12/2026
+                  : "sem desconto"}
+            </span>
           </p>
         )}
         {order.shipping && (

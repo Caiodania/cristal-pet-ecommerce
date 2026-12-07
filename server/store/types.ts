@@ -116,9 +116,11 @@ export type OrderRecord = {
   estimateCents: number | null;
   /** Desconto da promoção da 2ª escultura. */
   discountCents: number;
-  /** Voucher usado no pedido (a escultura de presente é o item no tamanho Mini). */
+  /** Voucher usado no pedido. */
   voucherId?: string;
   voucherCode?: string;
+  /** Desconto do voucher (0 nos pedidos antigos, em que o voucher era a escultura Mini). */
+  voucherDiscountCents: number;
   consentAt: string;
   createdAt: string;
   updatedAt: string;
@@ -162,7 +164,7 @@ export type NewOrder = Omit<
 
 // ───────── Vouchers ─────────
 
-/** Presente do dono: um código que vale uma escultura Mini de 10 cm, de graça, num pedido. */
+/** Presente do dono: um código que vale `voucherDiscountPct` de desconto nas esculturas de um pedido. */
 export type VoucherRecord = {
   id: string;
   /** Maiúsculas, números e hífen (único). */
@@ -239,7 +241,8 @@ const VOUCHER_MESSAGES: Record<VoucherErrorCode, string> = {
   voucher_expired: "Este voucher venceu.",
   voucher_used_up: "Este voucher já foi usado.",
   voucher_already_used: "Você já usou este voucher em outro pedido.",
-  voucher_item_mismatch: "Escolha no carrinho qual escultura vai ser a de 10 cm do voucher.",
+  // o pedido trouxe um item no tamanho da antiga Mini do voucher (não existe mais)
+  voucher_item_mismatch: "Um dos itens do pedido não está mais disponível. Atualize o carrinho e tente de novo.",
 };
 
 /** A mesma resposta nos dois armazenamentos (e no carrinho, antes do pedido). */

@@ -22,7 +22,8 @@ import type { PortraitOptions, StatueOptions } from "./types";
 
 // v5 (02/12/2026): o nome na base em serifa forte, igual à fonte gravada no arquivo 3D (PT Serif Bold)
 // v6 (02/12/2026): só os filamentos que o dono tem (sem branco e preto; entra o Marrom da Voolt3D)
-export const PROMPT_VERSION = "estatua-v6";
+// v7 (07/12/2026): voltam o branco e o preto, agora Velvet (foscos)
+export const PROMPT_VERSION = "estatua-v7";
 export const PORTRAIT_PROMPT_VERSION = "quadro-v1";
 
 /**
@@ -31,10 +32,12 @@ export const PORTRAIT_PROMPT_VERSION = "quadro-v1";
  * aqui fica só o nome da cor, em palavras que o modelo entende.
  */
 export const PROMPT_COLORS: Record<string, string> = {
+  branco: "soft pure white with a velvety touch, like fine plaster", // PLA Premium Branco Velvet (Voolt3D)
   bege: "pale fossil beige, a warm stone-khaki cream with a velvety touch", // PLA Premium Fóssil Velvet (Voolt3D)
   marrom: "golden caramel, a warm honey-ochre tan", // PLA Matte Caramelo (Multfila)
   cafe: "deep coffee brown, a warm dark chocolate tone", // PLA Premium Marrom (Voolt3D)
   cinza: "medium neutral gray, like smooth concrete", // PLA Matte Cinza (Multfila)
+  preto: "deep velvety black, like matte charcoal", // PLA Premium Preto Velvet (Voolt3D)
 };
 
 const PROMPT_FINISHES: Record<Color["finish"], string> = {
@@ -43,7 +46,7 @@ const PROMPT_FINISHES: Record<Color["finish"], string> = {
 };
 
 /**
- * Filamento escuro (o Marrom): abaixo desta luminância o prompt pede uma luz que
+ * Filamento escuro (Marrom e Preto): abaixo desta luminância o prompt pede uma luz que
  * mostre o relevo do pelo, que senão some na foto.
  */
 export const DARK_FILAMENT_LUMINANCE = 0.12;

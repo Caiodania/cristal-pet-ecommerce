@@ -42,7 +42,7 @@ export function checkoutItems(order: OrderRecord): CheckoutItem[] {
   const freight: CheckoutItem[] = shipping
     ? [{ id: "frete", title: `Frete (${shipping.label})`, description: "Entrega no endereço do pedido", unitCents: shipping.cents }]
     : [];
-  if (order.discountCents === 0 && sum + (shipping?.cents ?? 0) === total) {
+  if (!order.discountCents && !order.voucherDiscountCents && sum + (shipping?.cents ?? 0) === total) {
     return [
       ...paid.map((item) => ({
         id: item.id,
@@ -58,6 +58,9 @@ export function checkoutItems(order: OrderRecord): CheckoutItem[] {
   const names = order.items.map((item) => item.petName).filter(Boolean);
   const extras = [
     order.discountCents ? `com ${formatCents(order.discountCents)} de desconto` : "",
+    order.voucherDiscountCents
+      ? `${order.discountCents ? "" : "com "}${formatCents(order.voucherDiscountCents)} de desconto do voucher`
+      : "",
     shipping ? `frete de ${formatCents(shipping.cents)} incluso` : "",
   ].filter(Boolean);
   return [

@@ -1,13 +1,14 @@
-// Vouchers: presente do dono. Um código vale uma escultura Mini de 10 cm, de
-// graça (tamanho que não é vendido). O dono cria e controla no painel; o cliente
-// aplica no carrinho e escolhe qual escultura do carrinho vira a Mini.
+// Vouchers: presente do dono. Um código vale `voucherDiscountPct` (10%) de
+// desconto nas esculturas do pedido (até 07/12/2026 valia uma escultura Mini de
+// 10 cm). O dono cria e controla no painel; o cliente aplica no carrinho.
 //
 // Regras que o servidor impõe (o navegador não decide nenhuma delas):
 //  - o voucher precisa estar ativo, dentro da validade e com usos sobrando;
 //  - cada conta usa o mesmo voucher uma vez só;
-//  - o presente é uma escultura (quadros são do parceiro), uma por pedido;
+//  - o desconto é nas esculturas (quadros são do parceiro), um voucher por pedido;
 //  - o uso é gravado junto com o pedido, na mesma transação (veja store.createOrder).
 
+import { catalog } from "../../content/estatua";
 import {
   VOUCHER_CODE_PATTERN,
   normalizeVoucherCode,
@@ -44,7 +45,7 @@ export async function findUsableVoucher(ctx: Ctx, user: ProfileRecord, rawCode: 
 /** O carrinho confere o código antes do pedido, para mostrar o total certo. */
 export async function checkVoucher(ctx: Ctx, user: ProfileRecord, code: string): Promise<VoucherCheckDto> {
   const voucher = await findUsableVoucher(ctx, user, code);
-  return { code: voucher.code };
+  return { code: voucher.code, pct: catalog.voucherDiscountPct };
 }
 
 // ───────── Dono ─────────

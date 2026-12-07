@@ -243,16 +243,23 @@ export function OrderView() {
         </ul>
 
         <div className="grid gap-1 border-t border-line pt-4">
-          {o.voucherCode && (
-            <p className="flex justify-between gap-3 text-sm text-ink-soft">
-              <span>Voucher {o.voucherCode}: escultura de 10 cm</span>
-              <span className="whitespace-nowrap">Grátis</span>
-            </p>
-          )}
           {o.discountCents > 0 && (
             <p className="flex justify-between gap-3 text-sm text-ink-soft">
               <span>Desconto da 2ª escultura</span>
               <span className="whitespace-nowrap">− {formatCents(o.discountCents)}</span>
+            </p>
+          )}
+          {o.voucherCode && o.voucherDiscountCents > 0 && (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Desconto do voucher {o.voucherCode}</span>
+              <span className="whitespace-nowrap">− {formatCents(o.voucherDiscountCents)}</span>
+            </p>
+          )}
+          {/* pedidos de antes de 07/12/2026: o voucher era uma escultura de 10 cm de presente */}
+          {o.voucherCode && o.items.some(isVoucherGift) && (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Voucher {o.voucherCode}: escultura de 10 cm</span>
+              <span className="whitespace-nowrap">Grátis</span>
             </p>
           )}
           {o.shipping ? (

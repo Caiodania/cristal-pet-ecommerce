@@ -476,8 +476,8 @@ describe("pagamento: Mercado Pago", () => {
     assert.equal(mpDate(new Date("2026-01-01T02:30:00Z")), "2025-12-31T23:30:00.000-03:00");
   });
 
-  it("com desconto (ou presente do voucher) vai uma linha só, com o total exato", () => {
-    const base = { id: "o1", code: "CP-AAAAAA", items: [] } as never as Parameters<typeof checkoutItems>[0];
+  it("com desconto (da promoção ou do voucher) vai uma linha só, com o total exato", () => {
+    const base = { id: "o1", code: "CP-AAAAAA", items: [], voucherDiscountCents: 0 } as never as Parameters<typeof checkoutItems>[0];
     const items = [
       { id: "i1", sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Thor", unitCents: 24000 },
       { id: "i2", sizeId: "media", poseId: "sentado", colorId: "cafe", petName: "Luna", unitCents: 24000 },
@@ -488,10 +488,18 @@ describe("pagamento: Mercado Pago", () => {
     assert.equal(discounted.length, 1);
     assert.equal(discounted[0].unitCents, 45600);
     assert.match(discounted[0].description ?? "", /Thor, Luna/);
+    // promoção e voucher: 480 − 24 = 456 → 10% = 45,60
+    const both = checkoutItems({ ...base, items, estimateCents: 41040, discountCents: 2400, voucherDiscountCents: 4560 });
+    assert.deepEqual(both.map((i) => i.unitCents), [41040]);
+    assert.match(both[0].description ?? "", /com R\$\s?24,00 de desconto, R\$\s?45,60 de desconto do voucher/);
+    // só o voucher, numa escultura
+    const one = checkoutItems({ ...base, items: [items[0]], estimateCents: 21600, discountCents: 0, voucherDiscountCents: 2400 });
+    assert.deepEqual(one.map((i) => i.unitCents), [21600]);
+    assert.match(one[0].description ?? "", /com R\$\s?24,00 de desconto do voucher/);
   });
 
   it("o frete vai como uma linha própria; com desconto, entra na linha única e é citado", () => {
-    const base = { id: "o1", code: "CP-AAAAAA", items: [] } as never as Parameters<typeof checkoutItems>[0];
+    const base = { id: "o1", code: "CP-AAAAAA", items: [], voucherDiscountCents: 0 } as never as Parameters<typeof checkoutItems>[0];
     const items = [
       { id: "i1", sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Thor", unitCents: 24000 },
       { id: "i2", sizeId: "media", poseId: "sentado", colorId: "cafe", petName: "Luna", unitCents: 24000 },
@@ -551,7 +559,7 @@ describe("frete pelo site (tabela por CEP)", () => {
     assert.equal(pickup.order.estimateCents, 24000);
   });
 
-  it("o presente do voucher com entrega paga só o frete, pelo site", async () => {
+  it("com voucher e entrega, o desconto não vale para o frete", async () => {
     const { ctx } = mockCtx();
     const cookie = await adminCookie(ctx);
     const batch = await call(ctx, "POST", "/api/admin/vouchers/batch", { cookie, json: { count: 1, label: "Natal 2026" } });
@@ -561,13 +569,15 @@ describe("frete pelo site (tabela por CEP)", () => {
     const res = await call(ctx, "POST", "/api/orders", {
       as,
       ip,
-      json: { previewIds: [id], customer: CUSTOMER, consent: true, voucherCode: batch.body.vouchers[0].code, voucherPreviewId: id },
+      json: { previewIds: [id], customer: CUSTOMER, consent: true, voucherCode: batch.body.vouchers[0].code },
     });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assert.equal(res.body.order.estimateCents, local);
+    // Média: 240 − 24 (10%) = 216, mais o frete inteiro
+    assert.equal(res.body.order.voucherDiscountCents, 2400);
+    assert.equal(res.body.order.estimateCents, 21600 + local);
     assert.equal(res.body.order.canPay, true);
     const stored = await ctx.store.getOrderByCode(res.body.order.code);
-    assert.deepEqual(checkoutItems(stored!).map((i) => [i.id, i.unitCents]), [["frete", local]]);
+    assert.deepEqual(checkoutItems(stored!).map((i) => i.unitCents), [21600 + local]);
   });
 });
 
@@ -582,39 +592,34 @@ describe("pagamento e voucher juntos", () => {
     const ip = netOf();
     const ids: string[] = [];
     for (const size of sizes) ids.push(await readyPreview(ctx, { as, ip, options: sculpture(size) }));
-    // a última escultura do carrinho é a do presente
     const res = await call(ctx, "POST", "/api/orders", {
       as,
       ip,
-      json: { previewIds: ids, customer, consent: true, voucherCode: code, voucherPreviewId: ids[ids.length - 1] },
+      json: { previewIds: ids, customer, consent: true, voucherCode: code },
     });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     return { order: res.body.order, token: res.body.token as string, code: res.body.order.code as string };
   }
 
-  it("só o presente: total R$ 0, o site não abre pagamento e o pedido fica para o dono confirmar", async () => {
+  it("o Mercado Pago cobra o total já com os 10% do voucher e, pago, o pedido é confirmado", async () => {
     const { ctx } = mockCtx();
     const { order, token, code } = await voucherOrder(ctx, ["grande"]);
-    assert.equal(order.estimateCents, 0);
-    assert.equal(order.canPay, false);
-    const res = await pay(ctx, code, token);
-    assert.equal(res.status, 409);
-    assert.equal(res.body.error.code, "cannot_pay");
-    const after = await sync(ctx, code, token);
-    assert.deepEqual([after.body.status, after.body.payment], ["new", undefined]);
-  });
-
-  it("presente + escultura comprada: cobra só a comprada e, paga, o pedido inteiro é confirmado", async () => {
-    const { ctx } = mockCtx();
-    const { order, token, code } = await voucherOrder(ctx, ["grande", "media"]);
-    assert.equal(order.estimateCents, 29900); // a Grande; a Média virou a Mini do presente
-    assert.equal(order.canPay, true);
+    assert.deepEqual([order.voucherDiscountCents, order.estimateCents, order.canPay], [2990, 26910, true]);
     const res = await pay(ctx, code, token);
     assert.equal(res.status, 200);
-    assert.equal(new URL(res.body.url, "http://localhost").searchParams.get("valor"), "29900");
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 29900, status: "approved", method: "pix" });
+    assert.equal(new URL(res.body.url, "http://localhost").searchParams.get("valor"), "26910");
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 26910, status: "approved", method: "pix" });
     const after = await sync(ctx, code, token);
-    assert.deepEqual([after.body.status, after.body.payment.status, after.body.payment.paidCents], ["confirmed", "approved", 29900]);
-    assert.equal(after.body.items.find((i: { sizeId: string }) => i.sizeId === "mini")?.unitCents, 0);
+    assert.deepEqual([after.body.status, after.body.payment.status, after.body.payment.paidCents], ["confirmed", "approved", 26910]);
+  });
+
+  it("pago no preço cheio, sem o desconto, não confirma: o valor tem de ser o do pedido", async () => {
+    const { ctx } = mockCtx();
+    const { token, code } = await voucherOrder(ctx, ["grande", "media"]);
+    // 299 + 240 − 24 (promoção) = 515 → voucher 51,50 → 463,50
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 29900 + 24000, status: "approved", method: "pix" });
+    const after = await sync(ctx, code, token);
+    assert.equal(after.body.status, "new");
+    assert.equal(after.body.estimateCents, 46350);
   });
 });

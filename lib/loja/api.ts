@@ -138,10 +138,8 @@ export const api = {
       notes?: string;
     };
     consent: boolean;
-    /** Código do voucher aplicado no carrinho (o servidor confere de novo). */
+    /** Código do voucher aplicado no carrinho (o servidor confere de novo e calcula o desconto). */
     voucherCode?: string;
-    /** A prévia do carrinho que vira a escultura de 10 cm do voucher. */
-    voucherPreviewId?: string;
   }) => request<{ order: OrderDto; token: string }>("POST", "/api/orders", { json: input }),
   /** Confere o voucher antes do pedido, para o carrinho mostrar o total certo. */
   checkVoucher: (code: string) => request<VoucherCheckDto>("POST", "/api/vouchers/check", { json: { code } }),

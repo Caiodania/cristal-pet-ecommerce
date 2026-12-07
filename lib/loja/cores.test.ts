@@ -12,9 +12,9 @@ function sample(tables: number[][], gray: number): number[] {
 }
 
 describe("cores dos filamentos", () => {
-  it("o 'ok' sobre a bolinha da cor: claro só no Marrom (a única cor escura), escuro nas demais", () => {
+  it("o 'ok' sobre a bolinha da cor: claro no Marrom e no Preto (as cores escuras), escuro nas demais", () => {
     for (const color of catalog.colors) {
-      assert.equal(isDarkColor(color.swatch), color.id === "cafe", color.id);
+      assert.equal(isDarkColor(color.swatch), color.id === "cafe" || color.id === "preto", color.id);
     }
   });
 
@@ -38,13 +38,18 @@ describe("simulação do filamento na foto", () => {
     }
   });
 
-  it("a cor escura mostra o relevo: sombra bem mais escura e luz bem mais clara que o filamento", () => {
+  it("a cor escura mostra o relevo: sombra mais escura e luz bem mais clara que o filamento", () => {
     const dark = catalog.colors.find((c) => c.id === "cafe")!;
     const tables = materialRamp(dark.swatch, "sentado", dark.finish);
     const shadow = sample(tables, 0.1)[0];
     const light = sample(tables, 0.95)[0];
     assert.ok(shadow < hexToRgb(dark.swatch)[0] - 0.2, `sombra ${shadow}`);
     assert.ok(light > hexToRgb(dark.swatch)[0] + 0.15, `luz ${light}`);
+    // o preto (fosco) não fica chapado: da sombra à luz ainda dá para ver o pelo
+    const black = catalog.colors.find((c) => c.id === "preto")!;
+    const blackTables = materialRamp(black.swatch, "sentado", black.finish);
+    assert.ok(sample(blackTables, 0.1)[0] < hexToRgb(black.swatch)[0] - 0.1, "sombra do preto");
+    assert.ok(sample(blackTables, 0.95)[0] > hexToRgb(black.swatch)[0] + 0.08, "luz do preto");
   });
 
   it("o acabamento acetinado brilha mais que o fosco na luz forte", () => {

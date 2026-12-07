@@ -20,18 +20,18 @@ export const RETIRED_SPEC_NOTE = "Atenção: cor fora de linha (sem filamento). 
 export const retiredColorMessage = (color: Color): string =>
   `A cor ${color.label} saiu da loja: não temos mais esse filamento. Escolha outra cor e gere a prévia de novo.`;
 
-/** Tamanho da escultura pelo id, incluindo o Mini do voucher (que não é vendido). */
+/** Tamanho da escultura pelo id, incluindo a antiga Mini do voucher (pedidos antigos). */
 export function sculptureSize(sizeId: string): { label: string; cm: number | null } | undefined {
-  if (sizeId === catalog.voucherSize.id) return catalog.voucherSize;
+  if (sizeId === catalog.legacyVoucherSize.id) return catalog.legacyVoucherSize;
   return catalog.sizes.find((s) => s.id === sizeId);
 }
 
-/** A escultura de presente do voucher (tamanho Mini). */
+/**
+ * A escultura de 10 cm que o voucher dava de presente até 07/12/2026. Só existe
+ * em pedidos antigos: hoje o voucher é um desconto (`catalog.voucherDiscountPct`).
+ */
 export const isVoucherGift = (config: ItemConfig): boolean =>
-  config.productType !== "quadro" && config.sizeId === catalog.voucherSize.id;
-
-/** A escultura escolhida para o voucher: as mesmas escolhas da prévia, no tamanho Mini. */
-export const asVoucherGift = (config: ItemConfig): ItemConfig => ({ ...itemConfigOf(config), sizeId: catalog.voucherSize.id });
+  config.productType !== "quadro" && config.sizeId === catalog.legacyVoucherSize.id;
 
 export const productType = (config: ItemConfig): ProductType => config.productType ?? "escultura";
 export const productLabel = (config: ItemConfig): string => config.productType === "quadro" ? "Quadro personalizado" : "Escultura 3D";

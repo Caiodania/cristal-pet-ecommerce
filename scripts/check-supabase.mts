@@ -21,6 +21,7 @@
 // funciona de verdade com o banco real.
 
 import { createClient } from "@supabase/supabase-js";
+import { catalog } from "../content/estatua";
 import { createContext } from "../server/context";
 import type { MockPaymentProvider } from "../server/payments/mock";
 import { handle } from "../server/router";
@@ -223,7 +224,8 @@ try {
   if (after.status === 201) created.previewIds.push(after.data.id);
   step("cota: com o bônus, a conta volta a poder gerar", after.status === 201, `status ${after.status}`);
 
-  // 7b. voucher (migration 0005): o dono cria, o cliente usa, o banco conta o uso na mesma transação do pedido
+  // 7b. voucher (migrations 0005 e 0008): o dono cria, o cliente usa (10% de desconto),
+  // o banco grava o desconto e conta o uso na mesma transação do pedido
   const voucher = await call("POST", "/api/admin/vouchers", { cookie: admin, json: { label: "check:supabase", maxUses: 1 } });
   step("voucher: o dono cria (tabela vouchers)", voucher.status === 201 && /^AUMOR-/.test(voucher.data.code ?? ""), JSON.stringify(voucher.data));
   created.voucherId = voucher.data.id ?? "";
@@ -243,11 +245,21 @@ try {
         customer: { name: "Teste Automático", phone: "19999991234", delivery: "retirada" },
         consent: true,
         voucherCode: voucher.data.code,
-        voucherPreviewId: after.data.id,
       },
     });
     created.voucherOrderCode = free.data.order?.code ?? "";
-    step("voucher: a escultura sai em 10 cm, de graça, e o pedido guarda o código (função create_order da 0005)", free.status === 201 && free.data.order?.estimateCents === 0 && free.data.order?.voucherCode === voucher.data.code && free.data.order?.items?.[0]?.sizeId === "mini", JSON.stringify(free.data).slice(0, 200));
+    const unit = free.data.order?.items?.[0]?.unitCents ?? 0;
+    const off = Math.round(unit * (catalog.voucherDiscountPct / 100));
+    step(
+      `voucher: ${catalog.voucherDiscountPct}% de desconto na escultura e o pedido guarda o código (função create_order da 0008)`,
+      free.status === 201 && unit > 0 && free.data.order?.voucherDiscountCents === off && free.data.order?.estimateCents === unit - off &&
+        free.data.order?.voucherCode === voucher.data.code && free.data.order?.items?.[0]?.sizeId === options.sizeId,
+      JSON.stringify(free.data).slice(0, 300),
+    );
+    // lido de novo do banco, pelo painel (a coluna voucher_discount_cents)
+    const found = await call("GET", `/api/admin/orders?q=${created.voucherOrderCode}`, { cookie: admin });
+    const stored = await call("GET", `/api/admin/orders/${found.data.orders?.[0]?.id ?? "nenhum"}`, { cookie: admin });
+    step("banco: o desconto do voucher é gravado e lido de volta (coluna voucher_discount_cents, migration 0008)", stored.status === 200 && stored.data.voucherDiscountCents === off, JSON.stringify(stored.data).slice(0, 300));
     const used = await call("GET", `/api/admin/vouchers?q=${voucher.data.code}`, { cookie: admin });
     step("voucher: o uso é contado e o pedido aparece no voucher", used.data.vouchers?.[0]?.uses === 1 && used.data.vouchers?.[0]?.redemptions?.[0]?.orderCode === created.voucherOrderCode, JSON.stringify(used.data).slice(0, 200));
     const check = await call("POST", "/api/vouchers/check", { cookie, json: { code: voucher.data.code } });

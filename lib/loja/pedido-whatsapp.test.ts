@@ -24,34 +24,24 @@ test("com preço, a mensagem traz o total à vista e as 6 parcelas sem juros", (
   assert.doesNotMatch(message, /A combinar/i);
 });
 
-test("com voucher e promoção, a mensagem mostra o presente de 10 cm e o desconto antes do total", () => {
-  const gift: ItemConfig = { sizeId: "mini", poseId: "busto", colorId: "cafe", petName: "Toby" };
+test("com voucher e promoção, a mensagem mostra os dois descontos antes do total", () => {
   const message = orderMessage({
     code: "CP-123ABC",
-    items: [items[0], items[0], gift],
-    estimateCents: 45600,
+    items: [items[0], items[0]],
+    estimateCents: 41040,
     trackUrl: "https://loja.example/p",
-    voucherCode: "AUMOR-ABCD2345",
+    voucherCode: "CRISTAL-NATAL",
     discountCents: 2400,
+    voucherDiscountCents: 4560,
   }).replace(/\s/g, " ");
-  assert.match(message, /3\. 1x Escultura 3D · Mini 10 cm · Busto · Marrom · "Toby" \(presente do voucher\)/);
-  assert.match(message, /Voucher AUMOR-ABCD2345: escultura de 10 cm de presente/);
-  assert.match(message, /Desconto da 2ª escultura: − R\$ 24,00/);
-  assert.match(message, /Total: R\$ 456,00/);
+  assert.match(message, /Desconto da 2ª escultura: − R\$ 24,00 Voucher CRISTAL-NATAL \(10%\): − R\$ 45,60 Total: R\$ 410,40/);
+  assert.doesNotMatch(message, /presente|10 cm/);
 });
 
-test("pedido só com a escultura do voucher, com retirada: nada a pagar", () => {
-  const gift: ItemConfig = { sizeId: "mini", poseId: "sentado", colorId: "bege", petName: "Mel" };
-  const message = orderMessage({
-    code: "CP-123ABC",
-    items: [gift],
-    estimateCents: 0,
-    trackUrl: "https://loja.example/p",
-    voucherCode: "AUMOR-ABCD2345",
-  });
-  assert.match(message, /escultura de presente \(voucher\)\./);
-  assert.match(message, /Total: grátis \(voucher\)/);
-  assert.doesNotMatch(message, /R\$ 0,00|combinar a entrega/);
+test("pedido antigo com a escultura Mini do voucher ainda aparece como presente", () => {
+  const gift: ItemConfig = { sizeId: "mini", poseId: "busto", colorId: "cafe", petName: "Toby" };
+  const message = orderMessage({ code: "CP-123ABC", items: [gift], estimateCents: 0, trackUrl: "https://loja.example/p", voucherCode: "AUMOR-ABCD2345" });
+  assert.match(message, /1\. 1x Escultura 3D · Mini 10 cm · Busto · Marrom · "Toby" \(presente do voucher\)/);
 });
 
 test("com entrega, a mensagem mostra o frete da tabela antes do total (que já o inclui)", () => {
@@ -66,9 +56,9 @@ test("com entrega, a mensagem mostra o frete da tabela antes do total (que já o
 });
 
 test("plano B leva o código do voucher para o dono conferir", () => {
-  const message = fallbackMessage([{ sizeId: "mini", poseId: "sentado", colorId: "bege", petName: "Mel" }], "AUMOR-ABCD2345");
-  assert.match(message, /Mini 10 cm · Sentado · Fóssil · "Mel" \(presente do voucher\)/);
-  assert.match(message, /Tenho o voucher AUMOR-ABCD2345/);
+  const message = fallbackMessage([items[0]], "CRISTAL-NATAL");
+  assert.match(message, /Média · Sentado · Fóssil · "Mel"/);
+  assert.match(message, /Tenho o voucher CRISTAL-NATAL \(10% de desconto nas esculturas\)\./);
 });
 
 test("mensagem alternativa mantém especificações dos quadros e informa que não há pedido registrado", () => {

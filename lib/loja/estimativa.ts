@@ -44,8 +44,8 @@ export type Estimate = {
   unitCents: (number | null)[];
   /** Desconto da promoção da 2ª escultura (0 se não houver). */
   discountCents: number;
-  /** Posição (na ordem recebida) da escultura que sai de presente pelo voucher, ou null. */
-  voucherIndex: number | null;
+  /** Desconto do voucher (0 sem voucher). */
+  voucherDiscountCents: number;
   /** Posições das esculturas com o desconto da promoção. */
   discountedIndexes: number[];
   /** Total; null se algum item ainda não tem preço. */
@@ -53,19 +53,18 @@ export type Estimate = {
 };
 
 export type EstimateOptions = {
-  /**
-   * Posição da escultura escolhida para o voucher. Ela chega com as escolhas da
-   * prévia e sai como a Mini de 10 cm, de presente (preço 0).
-   */
-  voucherIndex?: number;
+  /** O pedido tem um voucher válido (o servidor confere): `voucherDiscountPct` nas esculturas. */
+  voucher?: boolean;
 };
 
 /**
  * Estimativa do carrinho:
- *  1. a escultura escolhida para o voucher vira a Mini de 10 cm, de presente;
- *  2. a promoção (`secondPieceDiscountPct`) dá o desconto em cada escultura
- *     COMPRADA a partir da 2ª, começando pelas mais baratas (nunca na mais cara).
- * A Mini do voucher não é comprada: não conta para a promoção. Quadros também não.
+ *  1. a promoção (`secondPieceDiscountPct`) dá o desconto em cada escultura
+ *     a partir da 2ª, começando pelas mais baratas (nunca na mais cara);
+ *  2. o voucher (`voucherDiscountPct`) dá o desconto no valor das esculturas
+ *     que sobra depois da promoção.
+ * Quadros (do parceiro) não entram em nenhum dos dois. O frete fica de fora: é
+ * somado à parte (lib/loja/frete.ts), sem desconto.
  */
 export function estimate(
   items: ItemConfig[],
@@ -73,38 +72,37 @@ export function estimate(
   portraits: PortraitCatalog = portraitCatalog,
   options: EstimateOptions = {},
 ): Estimate {
-  const voucherIndex = options.voucherIndex ?? null;
-  if (voucherIndex !== null && (items[voucherIndex] === undefined || items[voucherIndex].productType === "quadro")) {
-    throw new Error("O voucher vale para uma escultura do pedido.");
-  }
-
   const unitCents: (number | null)[] = [];
-  items.forEach((item, index) => {
+  for (const item of items) {
     const result = priceItem(item, catalog, portraits);
     if (!result.ok) throw new Error(result.error);
-    unitCents.push(index === voucherIndex ? 0 : result.unitCents);
-  });
+    unitCents.push(result.unitCents);
+  }
 
-  // esculturas compradas com preço, da mais cara para a mais barata (empate: a que veio antes)
-  const paid = items
+  // esculturas com preço, da mais cara para a mais barata (empate: a que veio antes)
+  const sculptures = items
     .map((item, index) => ({ index, cents: unitCents[index] }))
-    .filter((s): s is { index: number; cents: number } =>
-      items[s.index].productType !== "quadro" && s.index !== voucherIndex && s.cents !== null)
+    .filter((s): s is { index: number; cents: number } => items[s.index].productType !== "quadro" && s.cents !== null)
     .sort((a, b) => b.cents - a.cents || a.index - b.index);
 
   const pct = catalog.secondPieceDiscountPct;
-  const discounted = pct && paid.length > 1 ? paid.slice(1) : [];
+  const discounted = pct && sculptures.length > 1 ? sculptures.slice(1) : [];
   const discountCents = pct ? Math.round(discounted.reduce((sum, s) => sum + s.cents, 0) * (pct / 100)) : 0;
+
+  const sculpturesCents = sculptures.reduce((sum, s) => sum + s.cents, 0);
+  const voucherDiscountCents = options.voucher
+    ? Math.round((sculpturesCents - discountCents) * (catalog.voucherDiscountPct / 100))
+    : 0;
 
   const base = {
     unitCents,
     discountCents,
-    voucherIndex,
+    voucherDiscountCents,
     discountedIndexes: discounted.map((s) => s.index),
   };
   if (unitCents.some((u) => u === null)) return { ...base, totalCents: null };
   const subtotal = (unitCents as number[]).reduce((sum, p) => sum + p, 0);
-  return { ...base, totalCents: subtotal - discountCents };
+  return { ...base, totalCents: subtotal - discountCents - voucherDiscountCents };
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });

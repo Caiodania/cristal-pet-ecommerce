@@ -45,7 +45,7 @@ export const faq: FaqItem[] = [
   {
     question: "Ganhei um voucher. Como uso?",
     answer:
-      "O voucher vale uma escultura de 10 cm do seu pet, de presente (esse tamanho não é vendido na loja). Crie a escultura normalmente, em qualquer tamanho, e adicione ao carrinho. Antes de enviar o pedido, toque em \"Tenho um voucher\", digite o código e escolha qual escultura sai em 10 cm: o tipo, a cor e o nome continuam os que você escolheu. Cada conta usa o mesmo voucher uma vez.",
+      `O voucher vale ${catalog.voucherDiscountPct}% de desconto nas esculturas do pedido. Crie a escultura do seu pet e adicione ao carrinho. Antes de enviar o pedido, toque em "Tenho um voucher" e digite o código: o desconto aparece no total. Com 2 ou mais esculturas, ele vem por cima do desconto da 2ª escultura. O frete não tem desconto. Cada conta usa o mesmo voucher uma vez.`,
   },
   {
     question: "Como devo tirar a foto do meu pet?",

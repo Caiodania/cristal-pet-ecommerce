@@ -4,13 +4,13 @@
 //  - só quem tem conta faz pedido, e só com prévias da própria conta;
 //  - as opções de cada escultura vêm da PRÉVIA gravada, não do que o navegador manda;
 //  - o preço é recalculado aqui, a partir do catálogo, e o frete a partir do CEP;
-//  - com voucher, UMA escultura escolhida pelo cliente vira a Mini de 10 cm, de graça;
+//  - com voucher, as esculturas têm `voucherDiscountPct` de desconto (o frete não);
 //  - uma prévia só pode estar em um pedido;
 //  - só o dono muda o status, e só por transições permitidas.
 
 import { estimate } from "../../lib/loja/estimativa";
 import { shippingFor } from "../../lib/loja/frete";
-import { asVoucherGift, itemConfigOf, productCatalogVersion, sculptureSize } from "../../lib/loja/produtos";
+import { itemConfigOf, productCatalogVersion, sculptureSize } from "../../lib/loja/produtos";
 import {
   ORDER_STATUSES,
   canTransition,
@@ -27,7 +27,7 @@ import type { Ctx } from "../context";
 import { newOrderCode, randomToken, safeEqual } from "../crypto";
 import { HttpError } from "../http";
 import type { Customer } from "../validate";
-import { voucherError, type OrderItemRecord, type OrderRecord, type PreviewRecord, type ProfileRecord } from "../store/types";
+import type { OrderItemRecord, OrderRecord, PreviewRecord, ProfileRecord } from "../store/types";
 import { URL_TTL_SECONDS, assertOnSale } from "./previews";
 import { downloadNameOf, modelDtoOf, startModel } from "./model";
 import { findUsableVoucher } from "./vouchers";
@@ -70,6 +70,7 @@ export async function customerOrderDto(ctx: Ctx, order: OrderRecord): Promise<Or
     estimateCents: order.estimateCents,
     discountCents: order.discountCents,
     voucherCode: order.voucherCode,
+    voucherDiscountCents: order.voucherDiscountCents,
     deliveryMethod: order.deliveryMethod,
     shipping: order.shipping,
     items,
@@ -130,6 +131,7 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
     estimateCents: order.estimateCents,
     discountCents: order.discountCents,
     voucherCode: order.voucherCode,
+    voucherDiscountCents: order.voucherDiscountCents,
     items,
     timeline: order.events.map((e) => ({ status: e.status, at: e.at, note: e.note })),
     payment: paymentDtoOf(order),
@@ -147,8 +149,6 @@ export async function createOrder(
     previewIds: string[];
     customer: Customer;
     voucherCode?: string;
-    /** A prévia (do carrinho) que vira a escultura Mini do voucher. */
-    voucherPreviewId?: string;
   },
 ): Promise<{ order: OrderDto; token: string }> {
   const ids = [...new Set(input.previewIds)];
@@ -173,19 +173,12 @@ export async function createOrder(
 
   // O voucher é conferido aqui (para o preço) e de novo ao gravar, na mesma transação do pedido.
   const voucher = input.voucherCode ? await findUsableVoucher(ctx, input.user, input.voucherCode) : null;
-  let voucherIndex: number | undefined;
-  if (voucher) {
-    if (!previews.some((p) => p.options.productType !== "quadro")) {
-      throw new HttpError(400, "voucher_no_sculpture", "O voucher vale uma escultura de 10 cm: adicione uma escultura ao carrinho.");
-    }
-    voucherIndex = input.voucherPreviewId ? ids.indexOf(input.voucherPreviewId) : -1;
-    if (voucherIndex < 0 || previews[voucherIndex].options.productType === "quadro") {
-      throw voucherError("voucher_item_mismatch");
-    }
+  if (voucher && !previews.some((p) => p.options.productType !== "quadro")) {
+    throw new HttpError(400, "voucher_no_sculpture", "O voucher vale desconto nas esculturas: adicione uma escultura ao carrinho.");
   }
 
   // O preço sai do catálogo, a partir das opções gravadas na prévia, e o frete da tabela, pelo CEP.
-  const estimated = estimate(previews.map((p) => p.options), undefined, undefined, { voucherIndex });
+  const estimated = estimate(previews.map((p) => p.options), undefined, undefined, { voucher: !!voucher });
   const shipping = shippingFor(input.customer.delivery, input.customer.address?.cep) ?? undefined;
   const token = randomToken(24);
 
@@ -209,9 +202,10 @@ export async function createOrder(
         discountCents: estimated.discountCents,
         voucherId: voucher?.id,
         voucherCode: voucher?.code,
+        voucherDiscountCents: estimated.voucherDiscountCents,
         consentAt: ctx.now().toISOString(),
         items: previews.map((p, i) => ({
-          ...(i === voucherIndex ? asVoucherGift(p.options) : itemConfigOf(p.options)),
+          ...itemConfigOf(p.options),
           previewId: p.id,
           unitCents: estimated.unitCents[i],
           catalogVersion: productCatalogVersion(p.options),

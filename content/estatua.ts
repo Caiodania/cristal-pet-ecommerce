@@ -67,13 +67,17 @@ export type Catalog = {
    */
   retiredColors: Color[];
   /**
-   * A escultura do voucher: sai só de presente, num pedido com voucher, e NÃO é
-   * vendida (fica fora de `sizes`, então não aparece na loja nem passa no preço).
-   * O cliente escolhe qual escultura do carrinho vira esta; o resto das escolhas
-   * (tipo, cor, nome) continua o da prévia. O id "mini" também está na
-   * create_order (0005_vouchers.sql): mudou aqui, mude lá.
+   * A escultura de 10 cm que o voucher dava de presente até 07/12/2026. Não é
+   * vendida (fica fora de `sizes`) nem dada mais: só pedidos antigos têm itens
+   * neste tamanho, e eles continuam mostrando "Mini 10 cm". A create_order
+   * (0008_voucher_desconto.sql) recusa item novo com o id "mini".
    */
-  voucherSize: { id: string; label: string; cm: number };
+  legacyVoucherSize: { id: string; label: string; cm: number };
+  /**
+   * Desconto (%) do voucher do dono, nas esculturas do pedido (depois da
+   * promoção da 2ª escultura; o frete não tem desconto).
+   */
+  voucherDiscountPct: number;
   /** Desconto (%) nas esculturas a partir da 2ª. null = sem promoção (some do site inteiro). */
   secondPieceDiscountPct: number | null;
   /** Em quantas parcelas sem juros dá para pagar (cada parcela = total ÷ parcelas). null = só à vista. */
@@ -81,7 +85,7 @@ export type Catalog = {
 };
 
 export const catalog: Catalog = {
-  version: "filamentos-2026-12-02",
+  version: "filamentos-2026-12-07",
 
   sizes: [
     {
@@ -133,29 +137,35 @@ export const catalog: Catalog = {
     },
   ],
 
-  // Os filamentos que o dono tem (fotos das caixas, 20/11 e 02/12/2026). Os
-  // fabricantes não publicam o hex: o swatch foi medido nas fotos, com a etiqueta
-  // branca da caixa como referência de luz. É ESTE hex que vale em todas as etapas:
-  // bolinha da cor, simulação na foto (lib/loja/material.ts), texto da IA da
-  // prévia (PROMPT_COLORS em server/providers/prompts.ts) e ficha de produção.
+  // Os filamentos que o dono tem (fotos das caixas, 20/11, 02/12 e 07/12/2026).
+  // Os fabricantes não publicam o hex: o swatch foi medido nas fotos, com a
+  // etiqueta branca da caixa como referência de luz (Branco e Preto Velvet: o
+  // filamento não aparece na janela da caixa, então o hex é o de referência de um
+  // PLA aveludado). É ESTE hex que vale em todas as etapas: bolinha da cor,
+  // simulação na foto (lib/loja/material.ts), texto da IA da prévia
+  // (PROMPT_COLORS em server/providers/prompts.ts) e ficha de produção.
   // Filamento novo = uma cor aqui e uma linha lá.
   // Os ids "bege" e "marrom" são de antes da troca: prévias, carrinhos e pedidos
   // já gravados usam esses ids, por isso não mudam (o Marrom da Voolt3D é "cafe").
   colors: [
+    { id: "branco", label: "Branco", finish: "fosco", filament: "PLA Premium Branco Velvet (Voolt3D)", description: "Branco aveludado e fosco, que realça cada detalhe do pelo.", swatch: "#eeede8" },
     { id: "bege", label: "Fóssil", finish: "fosco", filament: "PLA Premium Fóssil Velvet (Voolt3D)", description: "Bege-pedra aveludado e fosco, quente e acolhedor.", swatch: "#c9b590" },
     { id: "marrom", label: "Caramelo", finish: "fosco", filament: "PLA Matte Caramelo (Multfila)", description: "Caramelo dourado e fosco, um tom de mel.", swatch: "#bd9a5c" },
     { id: "cafe", label: "Marrom", finish: "acetinado", filament: "PLA Premium Marrom (Voolt3D)", description: "Marrom café, profundo e aconchegante, com um leve brilho.", swatch: "#69503f" },
     { id: "cinza", label: "Cinza", finish: "fosco", filament: "PLA Matte Cinza (Multfila)", description: "Cinza fosco de tom médio, discreto e moderno.", swatch: "#a5a4a0" },
+    { id: "preto", label: "Preto", finish: "fosco", filament: "PLA Premium Preto Velvet (Voolt3D)", description: "Preto aveludado e fosco, elegante e cheio de contraste.", swatch: "#2a2a2b" },
   ],
 
-  // Saíram em 02/12/2026: o dono não tem esses filamentos.
-  retiredColors: [
-    { id: "branco", label: "Branco", finish: "acetinado", filament: "PLA branco", description: "Branco puro, com um leve brilho.", swatch: "#f2f2ef" },
-    { id: "preto", label: "Preto", finish: "acetinado", filament: "PLA preto", description: "Preto clássico, com um leve brilho.", swatch: "#232325" },
-  ],
+  // Nenhuma fora de linha hoje (branco e preto saíram em 02/12 e voltaram em
+  // 07/12/2026, agora Velvet). Cor que sair da loja vem para cá, com o mesmo id.
+  retiredColors: [],
 
-  // Presente do voucher (pedido do cliente, 20/11/2026): uma escultura de 10 cm, que não é vendida.
-  voucherSize: { id: "mini", label: "Mini 10 cm", cm: 10 },
+  // O antigo presente do voucher (até 07/12/2026): uma escultura de 10 cm. Não é
+  // vendido nem dado mais; fica só para pedidos antigos mostrarem o tamanho.
+  legacyVoucherSize: { id: "mini", label: "Mini 10 cm", cm: 10 },
+
+  // Voucher do dono (áudio do Alexandre, 07/12/2026): 10% de desconto nas esculturas.
+  voucherDiscountPct: 10,
 
   // "Leve 2 esculturas e ganhe 10% de desconto na segunda" (pedido do cliente, 20/11/2026):
   // vale para todas as esculturas compradas a partir da 2ª.

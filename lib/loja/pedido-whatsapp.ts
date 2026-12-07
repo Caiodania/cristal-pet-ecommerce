@@ -1,6 +1,7 @@
 // Mensagens de WhatsApp do pedido. O texto é a "nota de pedido" que chega ao
 // dono: precisa trazer o essencial mesmo se o link do site não abrir.
 
+import { catalog } from "../../content/estatua";
 import { site } from "../../content/site";
 import { buildWhatsAppUrl } from "../whatsapp";
 import { formatCents, formatInstallments } from "./estimativa";
@@ -9,6 +10,7 @@ import { isVoucherGift, productDetails, productLabel } from "./produtos";
 
 function describe(item: ItemConfig): string {
   const text = [productLabel(item), productDetails(item), item.petName ? `"${item.petName}"` : null].filter(Boolean).join(" · ");
+  // a escultura Mini dos pedidos de antes de 07/12/2026, quando o voucher era um presente
   return isVoucherGift(item) ? `${text} (presente do voucher)` : text;
 }
 
@@ -28,25 +30,25 @@ export function orderMessage(input: {
   /** Desconto da promoção da 2ª escultura. */
   discountCents?: number;
   voucherCode?: string;
+  /** Desconto do voucher (já descontado em `estimateCents`). */
+  voucherDiscountCents?: number;
   /** Frete da entrega (já somado em `estimateCents`). */
   shipping?: Shipping;
 }): string {
-  // só a escultura do voucher, com retirada: nada a pagar
-  const gift = input.estimateCents === 0 && !!input.voucherCode;
   return [
-    gift ? "Olá! Fiz pelo site o pedido da escultura de presente (voucher)." : "Olá! Fiz um pedido personalizado do meu pet pelo site.",
+    "Olá! Fiz um pedido personalizado do meu pet pelo site.",
     "",
     `Pedido: ${input.code}`,
     ...lines(input.items),
     "",
-    ...(input.voucherCode ? [`Voucher ${input.voucherCode}: escultura de 10 cm de presente`] : []),
     ...(input.discountCents ? [`Desconto da 2ª escultura: − ${formatCents(input.discountCents)}`] : []),
+    ...(input.voucherCode && input.voucherDiscountCents
+      ? [`Voucher ${input.voucherCode} (${catalog.voucherDiscountPct}%): − ${formatCents(input.voucherDiscountCents)}`]
+      : []),
     ...(input.shipping ? [`Frete (${input.shipping.label}): ${formatCents(input.shipping.cents)}`] : []),
-    gift
-      ? "Total: grátis (voucher)"
-      : input.estimateCents === null
-        ? `Valor: ${formatCents(null)} (a combinar aqui)`
-        : `Total: ${formatCents(input.estimateCents)} à vista${formatInstallments(input.estimateCents) ? ` ou ${formatInstallments(input.estimateCents)}` : ""}`,
+    input.estimateCents === null
+      ? `Valor: ${formatCents(null)} (a combinar aqui)`
+      : `Total: ${formatCents(input.estimateCents)} à vista${formatInstallments(input.estimateCents) ? ` ou ${formatInstallments(input.estimateCents)}` : ""}`,
     `Acompanhar: ${input.trackUrl}`,
   ].join("\n");
 }
@@ -60,7 +62,7 @@ export function fallbackMessage(items: ItemConfig[], voucherCode?: string): stri
     "Olá! Quero fazer um pedido personalizado do meu pet (o site não conseguiu registrar o pedido).",
     "",
     ...lines(items),
-    ...(voucherCode ? ["", `Tenho o voucher ${voucherCode} (escultura de 10 cm de presente).`] : []),
+    ...(voucherCode ? ["", `Tenho o voucher ${voucherCode} (${catalog.voucherDiscountPct}% de desconto nas esculturas).`] : []),
     "",
     "Vou enviar a foto do meu pet por aqui.",
   ].join("\n");

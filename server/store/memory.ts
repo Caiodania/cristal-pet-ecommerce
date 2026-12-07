@@ -266,8 +266,8 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
           throw voucherError("voucher_already_used");
         }
       }
-      // a escultura de presente (Mini): exatamente uma com voucher, nenhuma sem
-      if (input.items.filter((item) => isVoucherGift(item)).length !== (voucher ? 1 : 0)) {
+      // a antiga escultura Mini do voucher não sai mais (o voucher hoje é desconto)
+      if (input.items.some((item) => isVoucherGift(item))) {
         throw voucherError("voucher_item_mismatch");
       }
 
@@ -281,7 +281,8 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
         status: "new",
         createdAt: created,
         updatedAt: created,
-        items: items.map((item) => ({ ...clone(item), ...(isVoucherGift(item) ? { unitCents: 0 } : {}), id: uuid() })),
+        voucherDiscountCents: voucher ? fields.voucherDiscountCents : 0,
+        items: items.map((item) => ({ ...clone(item), id: uuid() })),
         events: [{ status: "new", at: created }],
       } as OrderRecord;
       orders.set(id, order);

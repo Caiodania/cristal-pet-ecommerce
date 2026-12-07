@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { CheckboxField, TextAreaField, TextField } from "@/components/ui/Field";
 import { Alert, Loading } from "@/components/ui/Status";
 import { ArrowRightIcon, TrashIcon } from "@/components/ui/icons";
-import { asVoucherGift, productDetails, productLabel, retiredColor, retiredColorMessage } from "@/lib/loja/produtos";
+import { productDetails, productLabel, retiredColor, retiredColorMessage } from "@/lib/loja/produtos";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { LoginPrompt } from "@/components/conta/LoginPrompt";
 import { EMPTY_ENTREGA, EntregaForm, toAddress, validateEntrega, type EntregaErrors, type EntregaValues } from "./EntregaForm";
@@ -22,7 +22,7 @@ import { portraitsOnSale } from "@/content/quadros";
 import { PromoNudge } from "./PromoNudge";
 import { PayButton } from "./PayButton";
 import { useConfig } from "@/lib/loja/useConfig";
-import { VoucherField, type VoucherChoice } from "./VoucherField";
+import { VoucherField } from "./VoucherField";
 import { forgetVoucher, useSavedVoucher } from "@/lib/loja/voucher-guardado";
 
 // ───────── Item do carrinho ─────────
@@ -32,7 +32,6 @@ type Preview = { status: "loading" } | { status: "ok"; imageUrl?: string } | { s
 function CartItemRow({
   item,
   unitCents,
-  gift,
   tag,
   unavailable,
   onRemove,
@@ -40,9 +39,7 @@ function CartItemRow({
 }: {
   item: CartItem;
   unitCents: number | null;
-  /** A escultura escolhida para o voucher: aparece em 10 cm, de graça. */
-  gift?: boolean;
-  /** O presente do voucher ou o desconto da promoção neste item. */
+  /** O desconto da promoção neste item. */
   tag?: string;
   /**
    * Produto fora de venda guardado num carrinho antigo (quadro pausado ou cor que
@@ -79,7 +76,7 @@ function CartItemRow({
     };
   }, [item.previewId, item.id, onGone]);
 
-  const options = gift ? asVoucherGift(item.options) : item.options;
+  const options = item.options;
   return (
     <Card as="li" className="flex gap-4 sm:gap-6">
       <div className="size-24 shrink-0 overflow-hidden rounded-soft bg-pearl sm:size-32">
@@ -99,7 +96,7 @@ function CartItemRow({
         <p className="text-ink-soft">
           {productDetails(options)}
         </p>
-        <p className="font-semibold">{gift ? "Grátis" : formatCents(unitCents)}</p>
+        <p className="font-semibold">{formatCents(unitCents)}</p>
         {tag && (
           <p className="w-fit rounded-full bg-gold-mist px-3 py-0.5 text-sm font-bold text-gold-deep">{tag}</p>
         )}
@@ -134,6 +131,7 @@ function Sent({ order, token, payError }: { order: OrderDto; token: string; item
     trackUrl,
     discountCents: order.discountCents,
     voucherCode: order.voucherCode,
+    voucherDiscountCents: order.voucherDiscountCents,
     shipping: order.shipping,
   });
   const header = (
@@ -168,24 +166,6 @@ function Sent({ order, token, payError }: { order: OrderDto; token: string; item
           </Button>
         </div>
         <p className="text-sm text-ink-soft">O pedido também fica em {myOrders}, onde dá para pagar depois.</p>
-      </div>
-    );
-  }
-
-  // presente do voucher com retirada: não há nada a pagar e nada a combinar
-  if (order.estimateCents === 0) {
-    return (
-      <div className="mx-auto grid max-w-2xl gap-6 text-center">
-        {header}
-        <p className="text-lead text-ink-soft">
-          O seu presente está registrado e não há nada a pagar. A nossa equipe já recebeu o pedido: o andamento aparece
-          em {myOrders}, e avisamos você quando a escultura estiver pronta para retirar.
-        </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button href={`/pedido?c=${order.code}&t=${token}`} size="lg">
-            Ver o pedido
-          </Button>
-        </div>
       </div>
     );
   }
@@ -238,8 +218,6 @@ export function CartView() {
   const [redirecting, setRedirecting] = useState(false);
   const config = useConfig();
   const [voucher, setVoucher] = useState<VoucherCheckDto>();
-  // qual escultura do carrinho vira a de 10 cm do voucher (id do item; sem escolha = a primeira)
-  const [voucherItemId, setVoucherItemId] = useState<string>();
   const formRef = useRef<HTMLFormElement>(null);
 
   // voucher que veio pelo link do dono: o carrinho aplica sozinho (o servidor confere)
@@ -308,33 +286,21 @@ export function CartView() {
     return retired ? `${retiredColorMessage(retired)} Remova este item para enviar o pedido.` : undefined;
   };
   const unavailableItem = cart.items.find((item) => unavailableReason(item));
-  const giftItem = voucher ? (sculptures.find((i) => i.id === voucherItemId) ?? sculptures[0]) : undefined;
-  const voucherIndex = giftItem ? cart.items.indexOf(giftItem) : undefined;
-  const totals = estimate(cart.items.map((i) => i.options), undefined, undefined, { voucherIndex });
+  // o desconto do voucher vale só com escultura no carrinho (o servidor recusa sem)
+  const voucherApplies = !!voucher && sculptures.length > 0;
+  const totals = estimate(cart.items.map((i) => i.options), undefined, undefined, { voucher: voucherApplies });
   const subtotal = totals.unitCents.every((u) => u !== null)
     ? (totals.unitCents as number[]).reduce((sum, u) => sum + u, 0)
     : null;
   const tagOf = (index: number) =>
-    index === voucherIndex
-      ? "Presente do voucher: sai em 10 cm"
-      : totals.discountedIndexes.includes(index) && promo
-        ? `${promo.pct}% de desconto (2ª escultura)`
-        : undefined;
-  const voucherChoices: VoucherChoice[] = sculptures.map((i) => ({
-    id: i.id,
-    title: `${productLabel(i.options)} ${i.options.petName ? `de ${i.options.petName}` : "do seu pet"}`,
-    details: productDetails(i.options),
-  }));
+    totals.discountedIndexes.includes(index) && promo ? `${promo.pct}% de desconto (2ª escultura)` : undefined;
   // frete pela tabela, assim que o CEP fica completo (o servidor recalcula ao gravar)
   const shipping = shippingFor(entrega.delivery, entrega.cep);
   const waitingCep = entrega.delivery === "entrega" && !shipping;
   const grandTotal = totals.totalCents === null ? null : totals.totalCents + (shipping?.cents ?? 0);
-  // pagamento pelo site: ligado na loja e o pedido tem valor (na entrega sempre tem: o frete).
-  // Quadro "a combinar" e o presente do voucher com retirada não têm o que pagar.
+  // pagamento pelo site: ligado na loja e o pedido tem valor (quadro "a combinar" não tem)
   const payNow = !!config?.payments && grandTotal !== null && (grandTotal > 0 || waitingCep);
   const installments = formatInstallments(grandTotal);
-  // o que vai no pedido (e na mensagem de plano B): a escultura do voucher já em 10 cm
-  const orderItems = cart.items.map((i) => (i === giftItem ? asVoucherGift(i.options) : i.options));
 
   function validate(): Errors {
     const next: Errors = {};
@@ -370,8 +336,8 @@ export function CartView() {
       });
       return;
     }
-    if (voucher && !giftItem) {
-      setFailure({ message: "O voucher vale uma escultura de 10 cm: adicione uma escultura ao carrinho ou remova o voucher.", offerFallback: false });
+    if (voucher && !voucherApplies) {
+      setFailure({ message: "O voucher vale desconto nas esculturas: adicione uma escultura ao carrinho ou remova o voucher.", offerFallback: false });
       return;
     }
 
@@ -389,7 +355,6 @@ export function CartView() {
         },
         consent: true,
         voucherCode: voucher?.code,
-        voucherPreviewId: giftItem?.previewId,
       });
       history.add({ code: order.code, token, createdAt: order.createdAt, itemCount: order.items.length });
       cart.clear();
@@ -440,7 +405,6 @@ export function CartView() {
             key={item.id}
             item={item}
             unitCents={totals.unitCents[index] ?? null}
-            gift={index === voucherIndex}
             tag={tagOf(index)}
             unavailable={unavailableReason(item)}
             onRemove={() => cart.remove(item.id)}
@@ -458,10 +422,7 @@ export function CartView() {
           )}
         </li>
       </ul>
-      <PromoNudge
-        paidSculptures={sculptures.length - (giftItem ? 1 : 0)}
-        discountCents={totals.discountCents}
-      />
+      <PromoNudge paidSculptures={sculptures.length} discountCents={totals.discountCents} />
       </div>
 
       <form
@@ -479,16 +440,16 @@ export function CartView() {
               <span>{formatCents(subtotal)}</span>
             </p>
           )}
-          {voucher && giftItem && (
-            <p className="flex justify-between gap-3 text-sm text-ink-soft">
-              <span>Escultura de 10 cm (voucher {voucher.code})</span>
-              <span className="whitespace-nowrap">Grátis</span>
-            </p>
-          )}
           {totals.discountCents > 0 && (
             <p className="flex justify-between gap-3 text-sm text-ink-soft">
               <span>Desconto da 2ª escultura{promo ? ` (${promo.pct}%)` : ""}</span>
               <span className="whitespace-nowrap">− {formatCents(totals.discountCents)}</span>
+            </p>
+          )}
+          {voucher && totals.voucherDiscountCents > 0 && (
+            <p className="flex justify-between gap-3 text-sm text-ink-soft">
+              <span>Voucher {voucher.code} ({voucher.pct}%)</span>
+              <span className="whitespace-nowrap">− {formatCents(totals.voucherDiscountCents)}</span>
             </p>
           )}
           <p className="flex justify-between gap-3 text-sm text-ink-soft">
@@ -518,9 +479,7 @@ export function CartView() {
               ? "O valor final e o pagamento são combinados com você no WhatsApp."
               : payNow
                 ? `${waitingCep ? "O frete aparece quando você digitar o CEP. " : ""}Pague pelo Mercado Pago: à vista no Pix${installments ? ` ou ${installments} no cartão` : " ou no cartão"}.`
-                : grandTotal === 0
-                  ? "Presente do voucher: não há nada a pagar."
-                  : `${installments ? `À vista ou ${installments}. ` : ""}A forma de pagamento é combinada com você no WhatsApp.`}
+                : `${installments ? `À vista ou ${installments}. ` : ""}A forma de pagamento é combinada com você no WhatsApp.`}
           </p>
         </div>
 
@@ -532,9 +491,7 @@ export function CartView() {
             setVoucher(undefined);
             forgetVoucher();
           }}
-          choices={voucherChoices}
-          chosenId={giftItem?.id}
-          onChoose={setVoucherItemId}
+          hasSculpture={sculptures.length > 0}
         />
 
         <TextField
@@ -559,7 +516,7 @@ export function CartView() {
           onChange={(e) => setPhone(e.target.value)}
           error={errors.phone}
           hint={
-            payNow || grandTotal === 0
+            payNow
               ? "Com DDD. Só para avisos sobre o pedido e a entrega, se precisar."
               : "Com DDD. É por ele que combinamos o pagamento."
           }
@@ -598,7 +555,7 @@ export function CartView() {
             <Alert>{failure.message}</Alert>
             {failure.offerFallback && (
               <Button
-                href={whatsappUrl(fallbackMessage(orderItems, voucher?.code))}
+                href={whatsappUrl(fallbackMessage(cart.items.map((i) => i.options), voucher?.code))}
                 variant="secondary"
                 size="md"
               >

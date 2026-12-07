@@ -14,6 +14,6 @@ export const promo = pct
       /** Selos e lembretes curtos. */
       short: `2ª escultura com ${pct}% de desconto`,
       /** A regra inteira (carrinho e FAQ). */
-      rule: `Na compra de 2 ou mais esculturas, a partir da 2ª cada uma sai com ${pct}% de desconto, sempre nas mais baratas. Vale para as esculturas compradas: a escultura de 10 cm do voucher, que é presente, não entra na conta.`,
+      rule: `Na compra de 2 ou mais esculturas, a partir da 2ª cada uma sai com ${pct}% de desconto, sempre nas mais baratas. Com um voucher, o desconto dele vem por cima, no valor que sobrar.`,
     }
   : null;

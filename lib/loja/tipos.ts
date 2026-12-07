@@ -309,8 +309,13 @@ export type OrderDto = {
   estimateCents: number | null;
   /** Desconto da promoção (a partir da 2ª escultura). */
   discountCents: number;
-  /** Voucher usado no pedido (a escultura de presente é o item no tamanho Mini). */
+  /** Voucher usado no pedido. */
   voucherCode?: string;
+  /**
+   * Desconto do voucher (já descontado em `estimateCents`). 0 nos pedidos de
+   * antes de 07/12/2026, quando o voucher dava a escultura Mini (item "mini").
+   */
+  voucherDiscountCents: number;
   /** Entrega ou retirada. */
   deliveryMethod?: DeliveryMethod;
   /** Frete da entrega (ausente na retirada e nos pedidos de antes do frete no site). */
@@ -419,7 +424,7 @@ export type AdminOrderSummaryDto = {
   paymentStatus?: PaymentStatus;
 };
 
-// ───────── Vouchers (presente do dono: uma escultura Mini de 10 cm) ─────────
+// ───────── Vouchers (presente do dono: desconto nas esculturas) ─────────
 
 /** Letras maiúsculas, números e hífen, de 4 a 24 caracteres (ex.: AUMOR-7K3M9Q). */
 export const VOUCHER_CODE_PATTERN = /^[A-Z0-9-]{4,24}$/;
@@ -454,8 +459,8 @@ export const VOUCHER_FILTER_LABEL: Record<VoucherFilter, string> = {
   all: "Todos",
 };
 
-/** Voucher aceito no carrinho (vale uma escultura Mini de 10 cm, de presente). */
-export type VoucherCheckDto = { code: string };
+/** Voucher aceito no carrinho: o código e o desconto (%) nas esculturas. */
+export type VoucherCheckDto = { code: string; pct: number };
 
 export type AdminVoucherDto = {
   id: string;

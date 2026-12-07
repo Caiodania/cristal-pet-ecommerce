@@ -1,4 +1,4 @@
-// Valida as migrations do Supabase (0001 a 0007) num Postgres de verdade (PGlite, WASM),
+// Valida as migrations do Supabase (0001 a 0008) num Postgres de verdade (PGlite, WASM),
 // sem precisar de projeto nem de internet: gatilho do Auth, cota de prévias
 // (reserve_preview), pedido com conta e endereço de entrega, cascatas e RLS.
 //
@@ -178,7 +178,7 @@ check("voucher novo: ativo, sem usos", voucher.active === true && voucher.uses =
 check("código fora do padrão é recusado", !!(await fails(`insert into vouchers (code) values ('com espaço')`)));
 check("código repetido é recusado", !!(await fails(`insert into vouchers (code) values ('PRESENTE-1')`)));
 
-// a escultura de presente é o item no tamanho Mini (10 cm)
+// a escultura de presente é o item no tamanho Mini (10 cm) — regra da 0005, trocada pela 0008
 const gift = (previewId, unitCents = 0) => ({ preview_id: previewId, size_id: "mini", pose_id: "sentado", color_id: "branco", unit_cents: unitCents, catalog_version: "t" });
 const bought = (previewId) => ({ preview_id: previewId, size_id: "media", pose_id: "sentado", color_id: "branco", unit_cents: 24000, catalog_version: "t" });
 const orderArgs = (user, n, items, extra = {}) => [
@@ -270,6 +270,43 @@ check("used_up não pode ser escrito à mão", !!(await fails(`update vouchers s
 check("para quem foi entregue: no máximo 120 caracteres", !!(await fails(`update vouchers set delivered_to = repeat('x', 121) where code = 'LOTE-0002'`)));
 const toDeliver = await all(`select code from vouchers where active and not used_up and delivered_at is null and (expires_at is null or expires_at >= now()) and code like 'LOTE-%'`);
 check("'Para entregar' (o filtro do painel): só o que está ativo, sem uso e sem entrega", toDeliver.length === 0, JSON.stringify(toDeliver));
+
+// ───────── voucher = 10% de desconto, sem a Mini (0008) ─────────
+const ordersBefore0008 = (await one(`select count(*)::int n from orders`)).n;
+const v0008 = readFileSync(new URL("0008_voucher_desconto.sql", root), "utf8");
+await db.exec(v0008);
+await db.exec(v0008);
+check("0008 aplica por cima da 0007 e roda de novo sem erro", true);
+const oldGiftOrder = await one(`select voucher_discount_cents, estimate_cents from orders where id = $1`, [vOrder]);
+check(
+  "0008 não mexe nos pedidos antigos: a Mini de presente continua, com desconto de voucher 0",
+  oldGiftOrder.voucher_discount_cents === 0 && oldGiftOrder.estimate_cents === 0 && (await one(`select count(*)::int n from orders`)).n === ordersBefore0008 &&
+    (await one(`select size_id from order_items where order_id = $1`, [vOrder])).size_id === "mini",
+  JSON.stringify(oldGiftOrder),
+);
+const discountVoucher = await one(`insert into vouchers (code, max_uses) values ('CRISTAL-NATAL', 100) returning id`);
+const dUser1 = (await one(`insert into auth.users (email) values ('desconto1@x.com') returning id`)).id;
+const dUser2 = (await one(`insert into auth.users (email) values ('desconto2@x.com') returning id`)).id;
+await db.query(`update profiles set bonus_previews = 10 where id in ($1, $2)`, [dUser1, dUser2]);
+const dArgs = (user, n, items, extra = {}) => [
+  JSON.stringify({ code: `CP-D${n}`, view_token: `d${n}`, user_id: user, estimate_cents: 21600, voucher_id: discountVoucher.id, voucher_discount_cents: 2400, consent_at: new Date().toISOString(), ...extra }),
+  JSON.stringify(items),
+];
+const dOrder = (await one(`select create_order($1::jsonb, $2::jsonb) as id`, dArgs(dUser1, "AAA21", [bought(await vPreview(dUser1, 21))]))).id;
+const dRow = await one(`select voucher_code, voucher_discount_cents, estimate_cents from orders where id = $1`, [dOrder]);
+check("voucher de desconto: o pedido grava o código e o desconto", dRow.voucher_code === "CRISTAL-NATAL" && dRow.voucher_discount_cents === 2400 && dRow.estimate_cents === 21600, JSON.stringify(dRow));
+check("o item comprado fica no preço dele (o desconto é do pedido)", (await one(`select size_id, unit_cents from order_items where order_id = $1`, [dOrder])).unit_cents === 24000);
+check("o uso do voucher de desconto é contado", (await one(`select uses from vouchers where id = $1`, [discountVoucher.id])).uses === 1);
+const dReuse = await fails(`select create_order($1::jsonb, $2::jsonb)`, dArgs(dUser1, "AAA22", [bought(await vPreview(dUser1, 22))]));
+check("a mesma conta não usa o voucher de desconto duas vezes", dReuse?.message?.includes("voucher_already_used"), dReuse?.message);
+const dMini = await fails(`select create_order($1::jsonb, $2::jsonb)`, dArgs(dUser2, "AAA23", [gift(await vPreview(dUser2, 23))]));
+check("a Mini de 10 cm não é mais aceita num pedido novo", dMini?.message?.includes("voucher_item_mismatch"), dMini?.message);
+const dMiniAlone = await fails(`select create_order($1::jsonb, $2::jsonb)`, dArgs(dUser2, "AAA24", [gift(await vPreview(dUser2, 24))], { voucher_id: null }));
+check("...nem sem voucher", dMiniAlone?.message?.includes("voucher_item_mismatch"), dMiniAlone?.message);
+const dNoVoucher = (await one(`select create_order($1::jsonb, $2::jsonb) as id`, dArgs(dUser2, "AAA25", [bought(await vPreview(dUser2, 25))], { voucher_id: null, estimate_cents: 24000 }))).id;
+const dNoVoucherRow = await one(`select voucher_id, voucher_discount_cents from orders where id = $1`, [dNoVoucher]);
+check("sem voucher, o desconto de voucher é gravado 0 (mesmo que chegue outro valor)", dNoVoucherRow.voucher_id === null && dNoVoucherRow.voucher_discount_cents === 0, JSON.stringify(dNoVoucherRow));
+check("desconto de voucher negativo é recusado", !!(await fails(`update orders set voucher_discount_cents = -1 where id = $1`, [dOrder])));
 
 // ───────── sessões e remoção de conta ─────────
 await db.query(`insert into customer_sessions (token_hash, user_id, expires_at) values ('hash1', $1, now() + interval '30 days')`, [anaId]);

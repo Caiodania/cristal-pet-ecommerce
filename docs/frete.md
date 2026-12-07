@@ -23,10 +23,10 @@ Fica em [`content/frete.ts`](../content/frete.ts). **Os valores ainda são provi
 
 1. **Carrinho:** ao digitar o CEP completo, aparece "Frete para Indaiatuba: R$ 10,00" e o total já com o frete. Na retirada, "Sem frete". O botão mostra o valor final ("Enviar pedido e pagar R$ 250,00").
 2. **Servidor:** ao gravar o pedido, recalcula o frete pelo CEP do endereço (ignora qualquer valor que o navegador mande) e soma ao total (`estimate_cents`).
-3. **Mercado Pago:** o frete vai como uma linha própria ("Frete (Indaiatuba)"). Com desconto da promoção, vai uma linha só com o total, citando o frete. O pagamento só confirma o pedido se o valor pago for o total com o frete.
+3. **Mercado Pago:** o frete vai como uma linha própria ("Frete (Indaiatuba)"). Com desconto (da promoção ou do voucher), vai uma linha só com o total, citando o frete. O pagamento só confirma o pedido se o valor pago for o total com o frete.
 4. **Painel e página do pedido:** mostram a linha do frete e o total.
 
-**Voucher:** o voucher cobre a escultura de 10 cm, não o frete. Com entrega, o cliente paga só o frete pelo site; com retirada, não paga nada.
+**Voucher:** o voucher dá 10% de desconto nas esculturas, não no frete: com entrega, o frete é cobrado inteiro.
 
 ## Onde fica guardado
 

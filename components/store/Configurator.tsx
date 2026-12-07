@@ -399,7 +399,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
               onChange={setSizeId}
               hint="Pense em onde ela vai ficar. As três têm o mesmo capricho nos detalhes."
               ratio="landscape"
-              note="Ilustração de escala: o tamanho real em centímetros é o que aparece em cada cartão. Ganhou um voucher? Escolha qualquer tamanho: no carrinho, a escultura do voucher sai em 10 cm, de presente."
+              note="Ilustração de escala: o tamanho real em centímetros é o que aparece em cada cartão."
               options={catalog.sizes.map((size) => ({
                 id: size.id,
                 label: size.label,
