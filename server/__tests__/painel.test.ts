@@ -424,3 +424,39 @@ describe("endereço pelo CEP", () => {
     assert.equal(res.body.address.state, "SP");
   });
 });
+
+describe("altura da escultura no painel e no arquivo 3D (alturas novas em 08/12/2026)", () => {
+  const modelUrl = (orderId: string, itemId: string) => `/api/admin/orders/${orderId}/items/${itemId}/model`;
+
+  /** Faz o pedido e devolve a altura que o painel mostra e a que vai para o arquivo 3D. */
+  async function heights(opts: { catalogVersion?: string } = {}) {
+    const { ctx } = makeCtx();
+    const { code } = await makeOrder(ctx); // Média
+    if (opts.catalogVersion) {
+      // faz de conta que o pedido foi feito antes da troca das alturas
+      const age = <T extends { items: { catalogVersion: string }[] } | null>(o: T): T => {
+        o?.items.forEach((i) => { i.catalogVersion = opts.catalogVersion!; });
+        return o;
+      };
+      const byId = ctx.store.getOrderById.bind(ctx.store);
+      const byCode = ctx.store.getOrderByCode.bind(ctx.store);
+      ctx.store.getOrderById = async (id) => age(await byId(id));
+      ctx.store.getOrderByCode = async (c) => age(await byCode(c));
+    }
+    const submitted: (number | null)[] = [];
+    const model = ctx.providers.model;
+    ctx.providers.model = { ...model, async submit(input) { submitted.push(input.heightMm); return model.submit(input); } };
+
+    const { cookie, detail } = await adminOrder(ctx, code);
+    await call(ctx, "POST", modelUrl(detail.id, detail.items[0].id), { cookie, json: {} });
+    return { panelCm: detail.items[0].heightCm, modelMm: submitted[0] };
+  }
+
+  it("pedido novo: a Média tem 15 cm, e o arquivo 3D sai com 150 mm", async () => {
+    assert.deepEqual(await heights(), { panelCm: 15, modelMm: 150 });
+  });
+
+  it("pedido de antes da troca: a Média continua com 20 cm (200 mm), a altura em que foi vendida", async () => {
+    assert.deepEqual(await heights({ catalogVersion: "filamentos-2026-12-08" }), { panelCm: 20, modelMm: 200 });
+  });
+});

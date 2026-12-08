@@ -14,7 +14,7 @@ Até 07/12/2026 o voucher valia uma escultura de 10 cm (tamanho Mini) de graça.
 
 **A conta:**
 
-- O desconto é sobre o valor das esculturas **depois** da promoção da 2ª escultura (os dois somam). Ex.: Grande (R$ 299) + Pequena (R$ 199): promoção − R$ 19,90 → R$ 478,10; voucher 10% → − R$ 47,81; total R$ 430,29.
+- O desconto é sobre o valor das esculturas **depois** da promoção da 2ª escultura (os dois somam). Ex.: Grande (R$ 299) + Pequena (R$ 149): promoção − R$ 14,90 → R$ 433,10; voucher 10% → − R$ 43,31; total R$ 389,79.
 - Uma escultura só: Média R$ 240 → − R$ 24,00 → R$ 216,00.
 - **O frete não tem desconto.** Quadros (do parceiro) também não.
 - O valor de cada escultura no pedido continua o preço cheio; o desconto do voucher fica gravado no pedido (`voucher_discount_cents`) e aparece no carrinho, na página do pedido, no painel e na mensagem do WhatsApp. No Mercado Pago, com qualquer desconto, o pedido vai numa linha só, com o total exato.
@@ -61,7 +61,7 @@ Só saem cartões de códigos que ainda valem. **Pedido cancelado não devolve o
 
 Ligada em [`content/estatua.ts`](../content/estatua.ts) (`secondPieceDiscountPct: 10`). Com `null`, a promoção some do site inteiro.
 
-- Com 2 ou mais esculturas no pedido, **cada uma a partir da 2ª** sai com 10% de desconto, sempre nas mais baratas (o desconto nunca cai na mais cara). Ex.: Grande (R$ 299) + Pequena (R$ 199) = R$ 478,10; Grande + Média + Pequena = R$ 683,10 (10% na Média e na Pequena). Confirmado pelo cliente em 20/11/2026.
+- Com 2 ou mais esculturas no pedido, **cada uma a partir da 2ª** sai com 10% de desconto, sempre nas mais baratas (o desconto nunca cai na mais cara). Ex.: Grande (R$ 299) + Pequena (R$ 149) = R$ 433,10; Grande + Média + Pequena = R$ 649,10 (10% na Média e na Pequena). Confirmado pelo cliente em 20/11/2026.
 - Com voucher, os 10% do voucher vêm por cima, no valor que sobra (veja a conta acima).
 - Vale só para esculturas (quadros não entram).
 - O servidor recalcula tudo no pedido; o valor do navegador não vale.

@@ -106,7 +106,7 @@ describe("vouchers: no pedido", () => {
     assert.equal(orders[0].voucherCode, voucher.code);
     const detail = (await call(ctx, "GET", `/api/admin/orders/${orders[0].id}`, { cookie })).body;
     assert.deepEqual([detail.voucherCode, detail.voucherDiscountCents, detail.estimateCents], [voucher.code, 2990, 26910]);
-    assert.deepEqual([detail.items[0].sizeId, detail.items[0].heightCm], ["grande", 25]);
+    assert.deepEqual([detail.items[0].sizeId, detail.items[0].heightCm], ["grande", 20]);
     // o cliente vê o mesmo na página do pedido
     const page = await call(ctx, "GET", `/api/orders/${res.body.order.code}?t=${res.body.token}`);
     assert.deepEqual([page.body.voucherDiscountCents, page.body.estimateCents], [2990, 26910]);
@@ -133,8 +133,8 @@ describe("vouchers: no pedido", () => {
     });
     const res = await order(ctx, "ana@exemplo.com", [big, small, portrait], code, ip);
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    // esculturas: 299 + 199 − 19,90 (promoção) = 478,10 → 10% = 47,81; o quadro fica a combinar
-    assert.deepEqual([res.body.order.discountCents, res.body.order.voucherDiscountCents], [1990, 4781]);
+    // esculturas: 299 + 149 − 14,90 (promoção) = 433,10 → 10% = 43,31; o quadro fica a combinar
+    assert.deepEqual([res.body.order.discountCents, res.body.order.voucherDiscountCents], [1490, 4331]);
     assert.equal(res.body.order.estimateCents, null);
   });
 
@@ -252,8 +252,8 @@ describe("promoção da 2ª escultura", () => {
     const small = await readyPreview(ctx, { as: "ana@exemplo.com", ip, options: sculpture("pequena") });
     const res = await order(ctx, "ana@exemplo.com", [big, small], undefined, ip);
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assert.equal(res.body.order.discountCents, 1990);
-    assert.equal(res.body.order.estimateCents, 29900 + 19900 - 1990);
+    assert.equal(res.body.order.discountCents, 1490);
+    assert.equal(res.body.order.estimateCents, 29900 + 14900 - 1490);
   });
 
   it("vale para todas a partir da 2ª: 3 esculturas, 10% nas duas mais baratas", async () => {
@@ -266,8 +266,8 @@ describe("promoção da 2ª escultura", () => {
     ];
     const res = await order(ctx, "ana@exemplo.com", ids, undefined, ip);
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assert.equal(res.body.order.discountCents, 2400 + 1990);
-    assert.equal(res.body.order.estimateCents, 29900 + 24000 + 19900 - 2400 - 1990);
+    assert.equal(res.body.order.discountCents, 2400 + 1490);
+    assert.equal(res.body.order.estimateCents, 29900 + 24000 + 14900 - 2400 - 1490);
   });
 
   it("com voucher, os 10% vêm por cima da promoção, no valor que sobra", async () => {
@@ -279,13 +279,13 @@ describe("promoção da 2ª escultura", () => {
       await readyPreview(ctx, { as: "ana@exemplo.com", ip, options: sculpture("media") }),
       await readyPreview(ctx, { as: "ana@exemplo.com", ip, options: sculpture("pequena") }),
     ];
-    // 299 + 240 + 199 = 738; promoção: 24,00 + 19,90; sobra 694,10 → voucher 69,41
+    // 299 + 240 + 149 = 688; promoção: 24,00 + 14,90; sobra 649,10 → voucher 64,91
     const res = await order(ctx, "ana@exemplo.com", ids, code, ip);
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.deepEqual(res.body.order.items.map((i: { sizeId: string }) => i.sizeId), ["grande", "media", "pequena"]);
-    assert.equal(res.body.order.discountCents, 2400 + 1990);
-    assert.equal(res.body.order.voucherDiscountCents, 6941);
-    assert.equal(res.body.order.estimateCents, 73800 - 4390 - 6941);
+    assert.equal(res.body.order.discountCents, 2400 + 1490);
+    assert.equal(res.body.order.voucherDiscountCents, 6491);
+    assert.equal(res.body.order.estimateCents, 68800 - 3890 - 6491);
   });
 });
 

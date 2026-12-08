@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { catalog } from "../../content/estatua";
 import { priceItem } from "./estimativa";
-import { RETIRED_SPEC_NOTE, colorOf, productDetails, retiredColor, sculptureSpec, sculptureSpecText } from "./produtos";
+import { RETIRED_SPEC_NOTE, colorOf, productDetails, retiredColor, sculptureSize, sculptureSpec, sculptureSpecText } from "./produtos";
 
 /**
  * Faz de conta que o preto saiu da loja (o dono ficou sem o filamento, como
@@ -75,5 +75,39 @@ describe("cores à venda = filamentos que o dono tem (08/12/2026)", () => {
     assert.equal(current.retired, false);
     assert.equal(current.filament, "PLA Premium Marrom (Voolt3D)");
     assert.ok(!sculptureSpecText(current, "Pedido X").includes(RETIRED_SPEC_NOTE));
+  });
+});
+
+describe("tamanhos (08/12/2026: Pequena 10 cm por R$ 149, Média 15 cm e Grande 20 cm com os preços de antes)", () => {
+  it("os tamanhos à venda têm as alturas novas; a Pequena custa R$ 149, a Média e a Grande não mudaram", () => {
+    assert.deepEqual(
+      catalog.sizes.map((s) => [s.id, s.cm, s.priceCents]),
+      [["pequena", 10, 14900], ["media", 15, 24000], ["grande", 20, 29900]],
+    );
+    assert.equal(sculptureSize("pequena", catalog.version)?.cm, 10);
+    assert.equal(sculptureSize("grande")?.cm, 20);
+  });
+
+  it("um pedido antigo continua na altura em que foi vendido (ficha e arquivo 3D)", () => {
+    assert.deepEqual(
+      ["pequena", "media", "grande"].map((id) => sculptureSize(id, "filamentos-2026-12-08")?.cm),
+      [15, 20, 25],
+    );
+    assert.equal(sculptureSize("media", "precos-2026-11-20")?.cm, 20);
+    assert.equal(sculptureSize("media", "precos-2026-11-20")?.label, "Média");
+    // a antiga Mini do voucher não muda
+    assert.equal(sculptureSize("mini", "filamentos-2026-12-07")?.cm, 10);
+  });
+
+  it("a versão atual do catálogo não está na lista das alturas antigas", () => {
+    assert.ok(!catalog.previousHeights.some((h) => h.versions.includes(catalog.version)));
+  });
+
+  it("a ficha usa a altura que o servidor mandou (a da época do pedido)", () => {
+    const config = { sizeId: "pequena", poseId: "sentado", colorId: "cafe", petName: "Thor" };
+    assert.equal(sculptureSpec(config).heightCm, 10);
+    const old = sculptureSpec({ ...config, heightCm: 15 });
+    assert.equal(old.heightCm, 15);
+    assert.match(sculptureSpecText(old, "Pedido X"), /Tamanho: Pequena, 15 cm de altura/);
   });
 });

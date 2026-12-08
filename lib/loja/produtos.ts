@@ -20,10 +20,21 @@ export const RETIRED_SPEC_NOTE = "Atenção: cor fora de linha (sem filamento). 
 export const retiredColorMessage = (color: Color): string =>
   `A cor ${color.label} saiu da loja: não temos mais esse filamento. Escolha outra cor e gere a prévia de novo.`;
 
-/** Tamanho da escultura pelo id, incluindo a antiga Mini do voucher (pedidos antigos). */
-export function sculptureSize(sizeId: string): { label: string; cm: number | null } | undefined {
-  if (sizeId === catalog.legacyVoucherSize.id) return catalog.legacyVoucherSize;
-  return catalog.sizes.find((s) => s.id === sizeId);
+/**
+ * Tamanho da escultura pelo id, incluindo a antiga Mini do voucher (pedidos antigos).
+ * Com a versão do catálogo gravada no item do pedido, a altura é a da época da
+ * venda (`catalog.previousHeights`): um pedido antigo não muda de altura.
+ */
+export function sculptureSize(
+  sizeId: string,
+  catalogVersion?: string,
+  cat: Catalog = catalog,
+): { label: string; cm: number | null } | undefined {
+  if (sizeId === cat.legacyVoucherSize.id) return cat.legacyVoucherSize;
+  const size = cat.sizes.find((s) => s.id === sizeId);
+  if (!size || !catalogVersion) return size;
+  const before = cat.previousHeights.find((h) => h.versions.includes(catalogVersion))?.cm[sizeId];
+  return before ? { label: size.label, cm: before } : size;
 }
 
 /**
@@ -80,7 +91,11 @@ export type SculptureSpec = {
   retired: boolean;
 };
 
-export function sculptureSpec(config: ItemConfig): SculptureSpec {
+/**
+ * A ficha de uma escultura. Num item de pedido vindo do servidor, `heightCm` é a
+ * altura da época da venda e vale sobre a do catálogo atual.
+ */
+export function sculptureSpec(config: ItemConfig & { heightCm?: number | null }): SculptureSpec {
   const color = colorOf(config.colorId);
   const size = sculptureSize(config.sizeId);
   return {
@@ -91,7 +106,7 @@ export function sculptureSpec(config: ItemConfig): SculptureSpec {
     swatch: color?.swatch,
     retired: !!retiredColor(config),
     sizeLabel: size?.label ?? config.sizeId,
-    heightCm: size?.cm ?? null,
+    heightCm: config.heightCm !== undefined ? config.heightCm : (size?.cm ?? null),
     poseLabel: catalog.poses.find((p) => p.id === config.poseId)?.label ?? config.poseId ?? "—",
     gift: isVoucherGift(config),
   };

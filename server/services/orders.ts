@@ -91,7 +91,7 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
     order.items.map(async (item) => {
       const preview = await ctx.store.getPreviewById(item.previewId);
       const base = await itemDto(ctx, item, preview);
-      const size = item.productType !== "quadro" ? sculptureSize(item.sizeId) : undefined;
+      const size = item.productType !== "quadro" ? sculptureSize(item.sizeId, item.catalogVersion) : undefined;
       const model: ModelDto = preview
         ? await modelDtoOf(ctx, preview, downloadNameOf(order.code, item.petName))
         : { status: "none" };

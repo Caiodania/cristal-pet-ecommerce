@@ -147,7 +147,7 @@ export async function startModel(
   const image = await ctx.files.get(preview.imagePath!);
   if (!image) throw new HttpError(409, "image_missing", "A imagem da prévia não foi encontrada.");
 
-  const size = sculptureSize(item.sizeId);
+  const size = sculptureSize(item.sizeId, item.catalogVersion);
   const job = await ctx.providers.model.submit({
     image: {
       url: await ctx.files.signedUrl(preview.imagePath!, URL_TTL_SECONDS),

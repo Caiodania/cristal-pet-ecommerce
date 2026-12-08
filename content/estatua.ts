@@ -1,5 +1,6 @@
-// Catálogo da escultura 3D. Alturas e preços passados pelo cliente em 16/11/2026
-// (preço por tamanho, igual para qualquer tipo e cor; à vista ou em 6x sem juros).
+// Catálogo da escultura 3D. Preços passados pelo cliente em 16/11/2026 (preço por
+// tamanho, igual para qualquer tipo e cor; à vista ou em 6x sem juros). Alturas
+// e preço da Pequena de 08/12/2026: Pequena 10 cm por R$ 149, Média 15 cm e Grande 20 cm.
 // Nada aqui é inventado: um `null` significa "a definir", a interface mostra
 // "A definir" e o total do carrinho aparece como "A combinar".
 //
@@ -57,6 +58,13 @@ export type Catalog = {
   /** Muda sempre que preço ou opções mudam; o pedido guarda a versão usada. */
   version: string;
   sizes: Size[];
+  /**
+   * As alturas de antes, para os pedidos antigos continuarem na altura em que
+   * foram vendidos (ficha de produção e arquivo 3D). Cada item do pedido grava a
+   * versão do catálogo: se ela está em `versions`, a altura vem de `cm`.
+   * Ao mudar uma altura, acrescente aqui a versão que está saindo.
+   */
+  previousHeights: { versions: string[]; cm: Record<string, number> }[];
   poses: Pose[];
   /** As cores à venda: só filamentos que o dono tem na oficina. */
   colors: Color[];
@@ -85,23 +93,23 @@ export type Catalog = {
 };
 
 export const catalog: Catalog = {
-  version: "filamentos-2026-12-08",
+  version: "tamanhos-2026-12-08",
 
   sizes: [
     {
       id: "pequena",
       label: "Pequena",
       blurb: "Cabe em qualquer cantinho, da mesa de trabalho à prateleira.",
-      scale: 0.6,
-      cm: 15,
-      priceCents: 19900,
+      scale: 0.5,
+      cm: 10,
+      priceCents: 14900,
     },
     {
       id: "media",
       label: "Média",
       blurb: "Na medida certa para estantes e aparadores.",
-      scale: 0.8,
-      cm: 20,
+      scale: 0.75,
+      cm: 15,
       priceCents: 24000,
     },
     {
@@ -109,8 +117,17 @@ export const catalog: Catalog = {
       label: "Grande",
       blurb: "Uma peça de destaque no centro da sala.",
       scale: 1,
-      cm: 25,
+      cm: 20,
       priceCents: 29900,
+    },
+  ],
+
+  // Até 08/12/2026 as alturas eram 15, 20 e 25 cm (e a Pequena custava R$ 199;
+  // o preço não precisa de histórico: cada item do pedido grava o valor cobrado).
+  previousHeights: [
+    {
+      versions: ["precos-2026-11-20", "filamentos-2026-11-20", "filamentos-2026-12-02", "filamentos-2026-12-07", "filamentos-2026-12-08"],
+      cm: { pequena: 15, media: 20, grande: 25 },
     },
   ],
 

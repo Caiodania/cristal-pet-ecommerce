@@ -1,6 +1,6 @@
 # Arquivo 3D da escultura com o Meshy
 
-**Estado:** ligado. O adaptador [`server/providers/meshy.ts`](../server/providers/meshy.ts) transforma a imagem aprovada da escultura num **STL pronto para o fatiador**: em pé (Z para cima), com a base apoiada em Z = 0 e **na altura da peça** (Pequena 15 cm, Média 20 cm, Grande 25 cm; e Mini 10 cm nos pedidos antigos do voucher). Conferido com uma tarefa real em 20/11/2026: uma escultura levou cerca de 1 minuto e 20 créditos, e o STL saiu com 150,0 mm de altura.
+**Estado:** ligado. O adaptador [`server/providers/meshy.ts`](../server/providers/meshy.ts) transforma a imagem aprovada da escultura num **STL pronto para o fatiador**: em pé (Z para cima), com a base apoiada em Z = 0 e **na altura da peça** (Pequena 10 cm, Média 15 cm, Grande 20 cm desde 08/12/2026; os pedidos de antes continuam na altura da época, 15, 20 ou 25 cm, e a Mini do voucher, 10 cm). Conferido com uma tarefa real em 20/11/2026: uma escultura levou cerca de 1 minuto e 20 créditos, e o STL saiu com 150,0 mm de altura.
 
 ## Ativar na Netlify
 
@@ -41,7 +41,7 @@ Painel mostra "Baixar STL" (nome CP-XXXXXX-Pet.stl), onde o nome ficou e "Onde v
 
 ## Tamanho do arquivo
 
-A malha completa do Meshy tem cerca de **1 milhão de triângulos (STL de ~48 MB)**, quase no limite de **50 MB por arquivo do Supabase gratuito**. Por isso o padrão pede uma malha de **300 mil triângulos (STL de ~15 MB)**, detalhada o bastante para peças de 10 a 25 cm.
+A malha completa do Meshy tem cerca de **1 milhão de triângulos (STL de ~48 MB)**, quase no limite de **50 MB por arquivo do Supabase gratuito**. Por isso o padrão pede uma malha de **300 mil triângulos (STL de ~15 MB)**, detalhada o bastante para peças de 10 a 20 cm (e as de 25 cm dos pedidos antigos).
 
 Para o máximo de detalhe, use `MESHY_TARGET_POLYCOUNT=0` (malha completa). Isso precisa do Supabase pago (arquivos maiores que 50 MB) e ocupa mais espaço.
 

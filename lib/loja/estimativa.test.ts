@@ -12,6 +12,7 @@ const priced: Catalog = {
     { id: "g", label: "G", blurb: "", scale: 1, cm: 20, priceCents: 20000 },
     { id: "sem-preco", label: "?", blurb: "", scale: 1, cm: null, priceCents: null },
   ],
+  previousHeights: [],
   poses: [
     { id: "a", label: "A", description: "", priceDeltaCents: 0 },
     { id: "b", label: "B", description: "", priceDeltaCents: 1500 },
@@ -46,9 +47,9 @@ describe("priceItem", () => {
     assert.equal(priceItem({ sizeId: "p", poseId: "a", colorId: "zzz" }, priced).ok, false);
   });
 
-  it("o catálogo da loja: R$ 199 / 240 / 299 por tamanho, o mesmo para qualquer tipo e cor", () => {
+  it("o catálogo da loja: R$ 149 / 240 / 299 por tamanho, o mesmo para qualquer tipo e cor", () => {
     const real = (sizeId: string, poseId: string, colorId = "bege") => priceItem({ sizeId, poseId, colorId });
-    assert.deepEqual(real("pequena", "sentado"), { ok: true, unitCents: 19900 });
+    assert.deepEqual(real("pequena", "sentado"), { ok: true, unitCents: 14900 });
     assert.deepEqual(real("media", "busto", "cafe"), { ok: true, unitCents: 24000 });
     assert.deepEqual(real("grande", "na-pose", "preto"), { ok: true, unitCents: 29900 });
   });
@@ -83,12 +84,12 @@ describe("estimate", () => {
     assert.equal(estimate([item("g")], withOffer).discountCents, 0);
   });
 
-  it("a loja: leve 2 esculturas e a 2ª sai com 10% (R$ 299 + R$ 199 → R$ 478,10)", () => {
+  it("a loja: leve 2 esculturas e a 2ª sai com 10% (R$ 299 + R$ 149 → R$ 433,10)", () => {
     const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege" });
     const result = estimate([real("grande"), real("pequena")]);
-    assert.equal(result.discountCents, 1990);
+    assert.equal(result.discountCents, 1490);
     assert.deepEqual(result.discountedIndexes, [1]);
-    assert.equal(result.totalCents, 29900 + 19900 - 1990);
+    assert.equal(result.totalCents, 29900 + 14900 - 1490);
     // uma escultura só: sem desconto
     assert.equal(estimate([real("media")]).discountCents, 0);
   });
@@ -97,8 +98,8 @@ describe("estimate", () => {
     const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege" });
     const result = estimate([real("pequena"), real("grande"), real("media")]);
     assert.deepEqual(result.discountedIndexes.sort(), [0, 2]);
-    assert.equal(result.discountCents, 1990 + 2400);
-    assert.equal(result.totalCents, 19900 + 29900 + 24000 - 1990 - 2400);
+    assert.equal(result.discountCents, 1490 + 2400);
+    assert.equal(result.totalCents, 14900 + 29900 + 24000 - 1490 - 2400);
   });
 
   it("lança erro para item inválido (o servidor valida antes)", () => {
@@ -144,12 +145,12 @@ describe("voucher (10% de desconto nas esculturas)", () => {
     assert.equal(estimate([portrait], priced, portraits, { voucher: true }).voucherDiscountCents, 0);
   });
 
-  it("a loja: Grande + Pequena com voucher (R$ 299 + R$ 199 − 19,90 − 47,81 = R$ 430,29)", () => {
+  it("a loja: Grande + Pequena com voucher (R$ 299 + R$ 149 − 14,90 − 43,31 = R$ 389,79)", () => {
     const real = (sizeId: string) => ({ sizeId, poseId: "sentado", colorId: "bege" });
     const result = estimate([real("grande"), real("pequena")], undefined, undefined, { voucher: true });
-    assert.equal(result.discountCents, 1990);
-    assert.equal(result.voucherDiscountCents, 4781);
-    assert.equal(result.totalCents, 43029);
+    assert.equal(result.discountCents, 1490);
+    assert.equal(result.voucherDiscountCents, 4331);
+    assert.equal(result.totalCents, 38979);
     // uma Média sozinha: R$ 240 − R$ 24 = R$ 216
     assert.equal(estimate([real("media")], undefined, undefined, { voucher: true }).totalCents, 21600);
   });

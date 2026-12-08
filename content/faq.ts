@@ -12,7 +12,7 @@ import { catalog, previewsPerAccount } from "./estatua";
 import { promo } from "./promocao";
 import { site } from "./site";
 
-/** "Pequena (15 cm), R$ 199,00; Média (20 cm), R$ 240,00 e Grande (25 cm), R$ 299,00" */
+/** "Pequena (10 cm), R$ 149,00; Média (15 cm), R$ 240,00 e Grande (20 cm), R$ 299,00" */
 const sizesAndPrices = catalog.sizes
   .map((s) => `${s.label}${s.cm ? ` (${s.cm} cm)` : ""}, ${formatCents(s.priceCents)}`)
   .join("; ")
