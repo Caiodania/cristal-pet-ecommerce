@@ -6,7 +6,8 @@
 //  - o preço é recalculado aqui, a partir do catálogo, e o frete a partir do CEP;
 //  - com voucher, as esculturas têm `voucherDiscountPct` de desconto (o frete não);
 //  - uma prévia só pode estar em um pedido;
-//  - só o dono muda o status, e só por transições permitidas.
+//  - só o dono muda o status, e só por transições permitidas;
+//  - o pedido da conta do dono pode sair sem pagamento: já entra confirmado.
 
 import { estimate } from "../../lib/loja/estimativa";
 import { shippingFor } from "../../lib/loja/frete";
@@ -29,6 +30,7 @@ import { HttpError } from "../http";
 import type { Customer } from "../validate";
 import type { OrderItemRecord, OrderRecord, PreviewRecord, ProfileRecord } from "../store/types";
 import { URL_TTL_SECONDS, assertOnSale } from "./previews";
+import { isOwner } from "./accounts";
 import { downloadNameOf, modelDtoOf, startModel } from "./model";
 import { findUsableVoucher } from "./vouchers";
 import { canPay, paymentDtoOf } from "./payment-dto";
@@ -142,6 +144,9 @@ export async function adminOrderDto(ctx: Ctx, order: OrderRecord): Promise<Admin
 
 // ───────── Cliente ─────────
 
+/** O recado na linha do tempo do pedido que o dono fez sem pagamento. */
+export const OWNER_ORDER_NOTE = "Pedido registrado pela loja, sem pagamento pelo site.";
+
 export async function createOrder(
   ctx: Ctx,
   input: {
@@ -149,8 +154,11 @@ export async function createOrder(
     previewIds: string[];
     customer: Customer;
     voucherCode?: string;
+    /** Só vale para a conta do dono: o pedido já entra confirmado, sem pagamento. */
+    skipPayment?: boolean;
   },
 ): Promise<{ order: OrderDto; token: string }> {
+  const skipPayment = input.skipPayment === true && isOwner(ctx, input.user);
   const ids = [...new Set(input.previewIds)];
   if (ids.length === 0) throw new HttpError(400, "invalid_input", "O carrinho está vazio.");
   if (ids.length > MAX_ITEMS) throw new HttpError(400, "invalid_input", `No máximo ${MAX_ITEMS} itens por pedido.`);
@@ -218,7 +226,13 @@ export async function createOrder(
   }
   if (!order) throw new HttpError(500, "internal", "Não foi possível criar o pedido.");
 
-  if (ctx.config.modelAuto === "order") await autoStartModels(ctx, order);
+  if (skipPayment) {
+    // o dono não paga a própria loja: o pedido vai direto para "Confirmado" (pronto para produzir)
+    order = await ctx.store.updateOrder(order.id, { status: "confirmed" }, { status: "confirmed", note: OWNER_ORDER_NOTE });
+  }
+  if (ctx.config.modelAuto === "order" || (skipPayment && ctx.config.modelAuto === "confirmed")) {
+    await autoStartModels(ctx, order);
+  }
   return { order: await customerOrderDto(ctx, order), token };
 }
 

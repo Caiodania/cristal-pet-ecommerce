@@ -89,7 +89,7 @@ const call = async (method: string, path: string, init: { json?: unknown; body?:
 const password = "Check-" + Math.random().toString(36).slice(2, 12) + "9";
 const options = { sizeId: "media", poseId: "sentado", colorId: "bege", petName: "Teste" };
 const db = createClient(url, key, { auth: { persistSession: false } });
-const created = { orderCode: "", voucherOrderCode: "", voucherId: "", batchIds: [] as string[], previewIds: [] as string[], paths: [] as string[], userId: "", ownerId: "" };
+const created = { orderCode: "", voucherOrderCode: "", ownerOrderCode: "", voucherId: "", batchIds: [] as string[], previewIds: [] as string[], paths: [] as string[], userId: "", ownerId: "" };
 const address = {
   cep: "13330-000",
   street: "Rua México",
@@ -288,6 +288,37 @@ try {
     step("voucher: a lista inteira do lote sai para imprimir ou baixar", exported.status === 200 && exported.data.total === 2, JSON.stringify(exported.data).slice(0, 200));
   }
 
+  // 7d. conta do dono sem travas de cliente: prévias além da cota (reserve_preview com
+  // o limite do dono) e pedido sem pagamento, que já entra confirmado
+  step("dono: a sessão do dono vem com prévias ilimitadas", ownerMe.data.quota?.unlimited === true, JSON.stringify(ownerMe.data.quota));
+  const ownerPreviews = [];
+  for (let i = 0; i < 4; i++) {
+    const made = await call("POST", "/api/previews", { cookie: admin, json: { options } });
+    if (made.status === 201) created.previewIds.push(made.data.id);
+    ownerPreviews.push(made);
+  }
+  step("dono: gera 4 prévias, além da cota de 3 de um cliente (função reserve_preview)", ownerPreviews.every((r) => r.status === 201), ownerPreviews.map((r) => r.status).join(","));
+  const ownerPreviewId = ownerPreviews[0]?.data.id as string | undefined;
+  if (ownerPreviewId) {
+    await call("PUT", `/api/previews/${ownerPreviewId}/photo`, { cookie: admin, body: jpeg });
+    await call("POST", `/api/previews/${ownerPreviewId}/start`, { cookie: admin });
+    for (let i = 0; i < 10; i++) {
+      const state = await call("GET", `/api/previews/${ownerPreviewId}`, { cookie: admin });
+      if (state.data.status === "ready" || state.data.status === "failed") break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    const ownerOrder = await call("POST", "/api/orders", {
+      cookie: admin,
+      json: { previewIds: [ownerPreviewId], customer: { name: "Dono de Teste", phone: "19999991234", delivery: "retirada" }, skipPayment: true },
+    });
+    created.ownerOrderCode = ownerOrder.data.order?.code ?? "";
+    step(
+      "dono: pedido sem pagamento entra confirmado, sem botão de pagar (create_order + mudança de status no banco)",
+      ownerOrder.status === 201 && ownerOrder.data.order?.status === "confirmed" && ownerOrder.data.order?.canPay === false && ownerOrder.data.order?.timeline?.length === 2,
+      JSON.stringify(ownerOrder.data).slice(0, 300),
+    );
+  }
+
   // 8. arquivo 3D
   const itemId = confirmed.data.items?.[0]?.id as string;
   const model = `/api/admin/orders/${orderId}/items/${itemId}/model`;
@@ -323,6 +354,7 @@ try {
     if (created.orderCode) await db.from("orders").delete().eq("code", created.orderCode);
     // o pedido leva o registro de uso junto (cascata); depois o voucher pode ser apagado
     if (created.voucherOrderCode) await db.from("orders").delete().eq("code", created.voucherOrderCode);
+    if (created.ownerOrderCode) await db.from("orders").delete().eq("code", created.ownerOrderCode);
     if (created.voucherId) await db.from("vouchers").delete().eq("id", created.voucherId);
     if (created.batchIds.length) await db.from("vouchers").delete().in("id", created.batchIds);
     for (const previewId of created.previewIds) {

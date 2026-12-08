@@ -217,6 +217,16 @@ Dois cuidados que só aparecem com a API de verdade: (a) a geração costuma lev
 
 **Quem entra.** Não existe senha nem tela de login do painel. O dono usa o login normal do site com a conta dele, e só a conta cujo e-mail está em `ADMIN_EMAILS` é reconhecida como dona. Ela vê "Painel do dono" no menu da conta (e em "Minha conta"); ninguém mais vê esse atalho. Para qualquer outra pessoa, visitante ou cliente, `/admin` mostra a mesma página "não encontrada" do site, e **toda** a API `/api/admin/*` (qualquer método e caminho) responde 404 igual a uma rota que não existe: nada revela que o painel existe. Se o e-mail sair de `ADMIN_EMAILS` (e o site for publicado de novo), o acesso acaba na hora.
 
+**Sem as travas de cliente (desde 08/12/2026).** A conta do dono usa a loja como um cliente, mas sem os limites:
+
+- **Prévias sem limite:** não tem a cota da conta (`PREVIEWS_PER_ACCOUNT`), o limite por rede (`PREVIEWS_PER_DAY_PER_IP`), o teto diário de gasto (`PREVIEW_DAILY_BUDGET_CENTS`) nem os limites por hora das rotas. O site mostra "Prévias ilimitadas (conta do dono)".
+  - O gasto das prévias dele continua contando no teto diário dos clientes.
+  - As prévias dele não contam no limite por rede, então não barram um cliente no Wi-Fi da loja.
+- **Pedido sem pagamento:** no carrinho, o botão vira "Criar pedido sem pagamento" e não há a caixa da política de privacidade. O pedido entra direto como **Confirmado**, com a nota "Pedido registrado pela loja, sem pagamento pelo site." e o valor registrado.
+  - Para testar o pagamento de verdade, marque "Cobrar pelo Mercado Pago (para testar o pagamento)": o pedido segue como o de um cliente.
+  - Quem decide é o servidor: um cliente que tente mandar `skipPayment` é ignorado.
+- **O que continua valendo para o dono:** cores fora de linha, quadros pausados e o máximo de 10 itens por pedido (são regras do catálogo, não travas de cliente).
+
 **O que o dono faz.** `/admin` lista os pedidos (contagem por status, busca por código/nome/cidade/telefone, cidade e forma de entrega, quantos arquivos 3D estão prontos) e atualiza sozinha a cada 30 s. O detalhe do pedido tem:
 
 - **Envio:** forma de receber (entrega ou retirada), destinatário, WhatsApp, **endereço completo** (rua, número, complemento, bairro, cidade/UF, CEP), e-mail da conta do cliente, observação do cliente, botões **Copiar dados de envio** (texto pronto para a etiqueta) e **Chamar no WhatsApp**.

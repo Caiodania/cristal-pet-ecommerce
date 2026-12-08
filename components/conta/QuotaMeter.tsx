@@ -8,6 +8,15 @@ import type { QuotaDto } from "@/lib/loja/tipos";
  */
 export function QuotaMeter({ quota, className, label = true }: { quota: QuotaDto; className?: string; label?: boolean }) {
   const { limit, used, remaining } = quota;
+  // conta do dono: sem limite, então sem bolinhas nem barra
+  if (quota.unlimited) {
+    return label ? (
+      <p className={cn("text-sm font-bold", className)}>
+        Prévias ilimitadas (conta do dono)
+        <span className="font-normal text-ink-soft"> · {used} {used === 1 ? "gerada" : "geradas"}</span>
+      </p>
+    ) : null;
+  }
   return (
     <div className={cn("grid gap-1.5", className)}>
       {label && (

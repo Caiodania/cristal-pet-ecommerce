@@ -416,6 +416,7 @@ try {
   await click('header button[aria-label="Minha conta"]')
   const ownerMenu = await evaluate(`document.querySelector('header [id]:not(svg)')?.closest('div.relative')?.innerText ?? ''`)
   check('conta do dono: o menu mostra "Painel do dono"', /Painel do dono/.test(ownerMenu), ownerMenu.replace(/\n/g, ' | ').slice(0, 160))
+  check('conta do dono: prévias ilimitadas (sem a cota de cliente)', /Prévias ilimitadas/.test(ownerMenu) && !/prévias grátis disponíveis/.test(ownerMenu), ownerMenu.replace(/\n/g, ' | ').slice(0, 160))
   await shot('10b-menu-dono')
   await click('header a[href="/admin"]', 'Painel do dono')
   await waitFor(`document.body.innerText.includes('Buscar pedido')`, 10000, 'dashboard')

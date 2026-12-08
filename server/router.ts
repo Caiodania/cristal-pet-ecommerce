@@ -25,6 +25,7 @@ import {
   currentUser,
   forgotPassword,
   grantPreviews,
+  isOwner,
   listUsers,
   login,
   logout,
@@ -256,7 +257,7 @@ const routes: Route[] = [
     pattern: /^\/api\/previews$/,
     handler: async ({ ctx, req, ip }) => {
       const user = await requireUser(ctx, req);
-      limit(`preview:${ip}`, 30, HOUR);
+      if (!isOwner(ctx, user)) limit(`preview:${ip}`, 30, HOUR);
       const body = requireRecord(await readJson(req));
       const dto = await createPreview(ctx, { user, options: parseItemConfig(body.options), ip });
       return json(dto, { status: 201 });
@@ -280,7 +281,7 @@ const routes: Route[] = [
     pattern: /^\/api\/previews\/(?<id>[\w-]+)\/start$/,
     handler: async ({ ctx, req, params, ip }) => {
       const user = await requireUser(ctx, req);
-      limit(`start:${ip}`, 40, HOUR);
+      if (!isOwner(ctx, user)) limit(`start:${ip}`, 40, HOUR);
       return json(await startPreview(ctx, params.id, user));
     },
   },
@@ -289,7 +290,7 @@ const routes: Route[] = [
     pattern: /^\/api\/previews\/(?<id>[\w-]+)\/regenerate$/,
     handler: async ({ ctx, req, params, ip }) => {
       const user = await requireUser(ctx, req);
-      limit(`preview:${ip}`, 30, HOUR);
+      if (!isOwner(ctx, user)) limit(`preview:${ip}`, 30, HOUR);
       const body = requireRecord(await readJson(req));
       if (body.deferStart !== undefined && typeof body.deferStart !== "boolean") {
         throw new HttpError(400, "invalid_input", "deferStart deve ser verdadeiro ou falso.");
@@ -313,10 +314,15 @@ const routes: Route[] = [
     pattern: /^\/api\/orders$/,
     handler: async ({ ctx, req, ip }) => {
       const user = await requireUser(ctx, req);
-      limit(`order:${ip}`, 10, HOUR);
+      const owner = isOwner(ctx, user);
+      if (!owner) limit(`order:${ip}`, 10, HOUR);
       const body = requireRecord(await readJson(req));
-      if (body.consent !== true) {
+      // a conta do dono não aceita a política da própria loja
+      if (body.consent !== true && !owner) {
         throw new HttpError(400, "consent_required", "Aceite a política de privacidade para enviar o pedido.");
+      }
+      if (body.skipPayment !== undefined && typeof body.skipPayment !== "boolean") {
+        throw new HttpError(400, "invalid_input", "skipPayment deve ser verdadeiro ou falso.");
       }
       const previewIds = Array.isArray(body.previewIds) ? body.previewIds.map(String) : [];
       const { order, token } = await createOrder(ctx, {
@@ -324,6 +330,8 @@ const routes: Route[] = [
         previewIds,
         customer: parseCustomer(body.customer),
         voucherCode: parseVoucherCode(body.voucherCode),
+        // só a conta do dono pula o pagamento (createOrder confere de novo); para os outros é ignorado
+        skipPayment: owner && body.skipPayment === true,
       });
       return json({ order, token }, { status: 201 });
     },
@@ -336,9 +344,9 @@ const routes: Route[] = [
       const user = await requireUser(ctx, req);
       // poucas tentativas: ninguém descobre códigos tentando no carrinho. Só as que falham
       // contam: o carrinho confere sozinho o voucher do link a cada visita do cliente.
-      const keys = [`voucher:${ip}`, `voucher:${user.id}`];
-      limit(keys[0], 20, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
-      limit(keys[1], 10, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo.");
+      // (a conta do dono não tem esse limite)
+      const keys = isOwner(ctx, user) ? [] : [`voucher:${ip}`, `voucher:${user.id}`];
+      keys.forEach((key, i) => limit(key, i === 0 ? 20 : 10, HOUR, "Muitas tentativas de voucher. Aguarde um pouco e tente de novo."));
       const body = requireRecord(await readJson(req));
       const code = parseVoucherCode(body.code);
       if (!code) throw new HttpError(400, "invalid_input", "Digite o código do voucher.");

@@ -245,6 +245,8 @@ export type QuotaDto = {
   limit: number;
   used: number;
   remaining: number;
+  /** Só na conta do dono: prévias sem limite (o site não mostra contagem). */
+  unlimited?: true;
 };
 
 /** `GET /api/auth/me`: quem está logado (ou ninguém) e a cota. */
@@ -282,6 +284,8 @@ export type AdminUserDto = {
   previewsLimit: number;
   bonusPreviews: number;
   orderCount: number;
+  /** A conta do dono (ADMIN_EMAILS): prévias sem limite. */
+  owner?: true;
 };
 
 export type OrderEventDto = {

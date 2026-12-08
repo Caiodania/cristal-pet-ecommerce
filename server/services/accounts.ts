@@ -45,6 +45,23 @@ async function viaAuth<T>(action: () => Promise<T>): Promise<T> {
   }
 }
 
+// ───────── Conta do dono ─────────
+
+/**
+ * A conta do dono: o e-mail está em ADMIN_EMAILS. Ela abre o painel e não tem
+ * as travas de cliente: prévias sem limite (nem por conta, nem por rede, nem o
+ * teto diário de gasto) e pedido sem pagamento, que já entra confirmado.
+ */
+export const isOwner = (ctx: Ctx, profile: Pick<ProfileRecord, "email">): boolean =>
+  ctx.config.adminEmails.includes(profile.email.trim().toLowerCase());
+
+/** "Sem limite" para o banco, que conta a cota de toda conta (o limite é um número). */
+export const OWNER_PREVIEW_LIMIT = 1_000_000;
+
+/** O limite padrão de prévias da conta (sem as extras liberadas no painel). */
+export const accountLimitOf = (ctx: Ctx, profile: Pick<ProfileRecord, "email">): number =>
+  isOwner(ctx, profile) ? OWNER_PREVIEW_LIMIT : ctx.config.previewsPerAccount;
+
 // ───────── DTOs ─────────
 
 /**
@@ -57,12 +74,13 @@ export const accountDto = (ctx: Ctx, profile: ProfileRecord): AccountDto => ({
   name: profile.name,
   // só abrimos sessão para e-mail confirmado
   emailVerified: true,
-  ...(ctx.config.adminEmails.includes(profile.email.trim().toLowerCase()) ? { isAdmin: true as const } : {}),
+  ...(isOwner(ctx, profile) ? { isAdmin: true as const } : {}),
 });
 
-/** Quantas prévias a conta já usou e quantas ainda pode gerar. */
+/** Quantas prévias a conta já usou e quantas ainda pode gerar (a do dono: sem limite). */
 export async function quotaOf(ctx: Ctx, profile: ProfileRecord): Promise<QuotaDto> {
   const used = await ctx.store.countUserPreviews(profile.id);
+  if (isOwner(ctx, profile)) return { limit: OWNER_PREVIEW_LIMIT, used, remaining: OWNER_PREVIEW_LIMIT - used, unlimited: true };
   const limit = ctx.config.previewsPerAccount + profile.bonusPreviews;
   return { limit, used, remaining: Math.max(0, limit - used) };
 }
@@ -214,6 +232,7 @@ export async function listUsers(
       previewsLimit: ctx.config.previewsPerAccount + p.bonusPreviews,
       bonusPreviews: p.bonusPreviews,
       orderCount: p.orderCount,
+      ...(isOwner(ctx, p) ? { owner: true as const } : {}),
     })),
     total,
     pageSize,
@@ -235,5 +254,6 @@ export async function grantPreviews(ctx: Ctx, userId: string, bonus: number): Pr
     previewsLimit: ctx.config.previewsPerAccount + profile.bonusPreviews,
     bonusPreviews: profile.bonusPreviews,
     orderCount: orders,
+    ...(isOwner(ctx, profile) ? { owner: true as const } : {}),
   };
 }

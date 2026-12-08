@@ -22,7 +22,7 @@ import { loadStyleReferences } from "../providers/style-references";
 import type { FileRef, ImageOptions, ImagePoll, PortraitOptions, StatueOptions } from "../providers/types";
 import { QuotaExceededError, type NewPreview, type PreviewRecord, type ProfileRecord } from "../store/types";
 import { sniffImage } from "../validate";
-import { quotaOf } from "./accounts";
+import { accountLimitOf, isOwner, quotaOf } from "./accounts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const URL_TTL_SECONDS = 60 * 60;
@@ -52,8 +52,13 @@ export async function resolveFile(file: FileRef): Promise<Uint8Array> {
   throw new Error("o provedor não devolveu bytes nem link");
 }
 
-/** Limite diário por rede (corta quem abre várias contas na mesma conexão) e teto diário de gasto com IA. */
-async function enforceQuotas(ctx: Ctx, ipHash: string): Promise<void> {
+/**
+ * Limite diário por rede (corta quem abre várias contas na mesma conexão) e teto
+ * diário de gasto com IA. A conta do dono não passa por eles (o gasto dela
+ * continua contando no teto dos clientes).
+ */
+async function enforceQuotas(ctx: Ctx, ipHash: string, user: ProfileRecord): Promise<void> {
+  if (isOwner(ctx, user)) return;
   const since = new Date(ctx.now().getTime() - DAY_MS);
   const perIp = await ctx.store.countPreviews({ ipHash, since });
   if (perIp >= ctx.config.previewsPerDayPerIp) {
@@ -77,10 +82,18 @@ const quotaMessage = (limit: number) =>
     ? "Você já usou a prévia da sua conta. Fale com a gente pelo WhatsApp que a gente ajuda você."
     : `Você já usou as ${limit} prévias da sua conta. Fale com a gente pelo WhatsApp que a gente ajuda você.`;
 
-/** Reserva uma prévia da cota da conta (atômico no banco). */
-async function reserve(ctx: Ctx, input: NewPreview): Promise<PreviewRecord> {
+/**
+ * O hash da rede gravado na prévia. O do dono leva um prefixo: as prévias dele
+ * não entram na conta do limite por rede, então não barram um cliente na mesma
+ * conexão (o Wi-Fi da loja, por exemplo).
+ */
+const recordedIpHash = (ctx: Ctx, ipHash: string, user: ProfileRecord) =>
+  isOwner(ctx, user) ? `dono:${ipHash}` : ipHash;
+
+/** Reserva uma prévia da cota da conta (atômico no banco; a do dono não tem limite prático). */
+async function reserve(ctx: Ctx, input: NewPreview, user: ProfileRecord): Promise<PreviewRecord> {
   try {
-    return await ctx.store.reservePreview(input, ctx.config.previewsPerAccount);
+    return await ctx.store.reservePreview(input, accountLimitOf(ctx, user));
   } catch (error) {
     if (error instanceof QuotaExceededError) throw new HttpError(403, "quota_exceeded", quotaMessage(error.limit));
     throw error;
@@ -176,14 +189,14 @@ export async function createPreview(
 ): Promise<PreviewDto> {
   assertOnSale(ctx, input.options);
   const ipHash = ipHashOf(ctx, input.ip);
-  await enforceQuotas(ctx, ipHash);
+  await enforceQuotas(ctx, ipHash, input.user);
   const rec = await reserve(ctx, {
     publicId: randomToken(18),
     userId: input.user.id,
-    ipHash,
+    ipHash: recordedIpHash(ctx, ipHash, input.user),
     options: input.options,
     imageProvider: ctx.providers.image.name,
-  });
+  }, input.user);
   return previewDto(ctx, rec, (await quotaOf(ctx, input.user)).remaining);
 }
 
@@ -238,8 +251,9 @@ export async function startPreview(ctx: Ctx, publicId: string, user: ProfileReco
     claimed = await ctx.store.claimPreviewGeneration(publicId, {
       provider: ctx.providers.image.name,
       estimatedCostCents: ctx.providers.image.estimatedCostCents ?? 0,
-      dailyBudgetCents: ctx.config.dailyBudgetCents,
-      accountLimit: ctx.config.previewsPerAccount,
+      // 0 = sem teto: o dono não para no teto diário (o custo dele continua contando)
+      dailyBudgetCents: isOwner(ctx, user) ? 0 : ctx.config.dailyBudgetCents,
+      accountLimit: accountLimitOf(ctx, user),
     });
   } catch (error) {
     if (error instanceof QuotaExceededError) throw new HttpError(403, "quota_exceeded", quotaMessage(error.limit));
@@ -315,17 +329,17 @@ export async function regeneratePreview(
   assertOnSale(ctx, input.options ?? source.options);
 
   const ipHash = ipHashOf(ctx, input.ip);
-  await enforceQuotas(ctx, ipHash);
+  await enforceQuotas(ctx, ipHash, input.user);
 
   const created = await reserve(ctx, {
     publicId: randomToken(18),
     userId: input.user.id,
-    ipHash,
+    ipHash: recordedIpHash(ctx, ipHash, input.user),
     options: input.options ?? source.options,
     imageProvider: ctx.providers.image.name,
     photoPath: source.photoPath,
     photoContentType: source.photoContentType,
-  });
+  }, input.user);
   if (input.deferStart) return previewDto(ctx, created, (await quotaOf(ctx, input.user)).remaining);
   const started = await startPreview(ctx, created.publicId, input.user);
   return { ...started, remaining: (await quotaOf(ctx, input.user)).remaining };

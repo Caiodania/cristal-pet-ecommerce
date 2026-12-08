@@ -85,7 +85,7 @@ export type Catalog = {
 };
 
 export const catalog: Catalog = {
-  version: "filamentos-2026-12-07",
+  version: "filamentos-2026-12-08",
 
   sizes: [
     {

@@ -227,7 +227,9 @@ export function MinhaContaCorpo() {
       <Card className="rounded-3xl">
         <h2 className="font-display text-xl font-extrabold">{portraitsOnSale ? "Prévias de esculturas e quadros" : "Prévias de esculturas"}</h2>
         <p className="mt-1 text-ink-soft">
-          Cada conta gera um número limitado de prévias grátis. Elas contam quando a prévia é gerada.
+          {quota?.unlimited
+            ? "A conta do dono gera prévias sem limite."
+            : "Cada conta gera um número limitado de prévias grátis. Elas contam quando a prévia é gerada."}
         </p>
         {quota && <QuotaMeter quota={quota} className="mt-4" />}
         <div className="mt-5 flex flex-wrap gap-3">

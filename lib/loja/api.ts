@@ -140,6 +140,8 @@ export const api = {
     consent: boolean;
     /** Código do voucher aplicado no carrinho (o servidor confere de novo e calcula o desconto). */
     voucherCode?: string;
+    /** Só a conta do dono: o pedido entra confirmado, sem pagamento (o servidor ignora nas outras). */
+    skipPayment?: boolean;
   }) => request<{ order: OrderDto; token: string }>("POST", "/api/orders", { json: input }),
   /** Confere o voucher antes do pedido, para o carrinho mostrar o total certo. */
   checkVoucher: (code: string) => request<VoucherCheckDto>("POST", "/api/vouchers/check", { json: { code } }),

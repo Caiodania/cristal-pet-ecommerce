@@ -54,6 +54,9 @@ O servidor recusa subir com um token no formato errado (por exemplo, a Public Ke
 2. **Netlify > Site configuration > Environment variables:** cadastre `MERCADOPAGO_ACCESS_TOKEN` (produção). Para testar primeiro no site publicado, cadastre também `MERCADOPAGO_TEST_ACCESS_TOKEN` e `MERCADOPAGO_TEST=1`; depois de testar, apague o `MERCADOPAGO_TEST`.
 3. Confira que `SITE_URL` (ou o `URL` da Netlify) é o endereço público com **https**: é para ele que o Mercado Pago devolve o cliente e manda os avisos.
 4. Faça o deploy.
+5. Confira em `https://<site>/api/config`: tem de aparecer `"payments":{"provider":"mercadopago","mode":"live"}`. Com `"mode":"test"`, o `MERCADOPAGO_TEST` ainda está cadastrado e ninguém é cobrado de verdade. Sem `payments`, o token de produção não está na Netlify.
+
+**A conta do dono não paga:** o pedido feito com a conta de `ADMIN_EMAILS` entra confirmado, sem pagamento (veja [backend.md](backend.md#o-painel-do-dono)). Para o dono testar o pagamento, ele marca no carrinho "Cobrar pelo Mercado Pago (para testar o pagamento)".
 
 **Antes de abrir para clientes, na conta do Mercado Pago do Alexandre:**
 - **Parcelamento sem juros.** O site anuncia "6x sem juros". Quem decide se o comprador paga juros é a configuração da conta do vendedor no Mercado Pago (parcelamento sem acréscimo, com a taxa por conta da loja), não o código. Sem ela, o comprador vê juros nas parcelas e o site fica dizendo outra coisa.

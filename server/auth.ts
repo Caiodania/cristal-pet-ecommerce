@@ -7,7 +7,7 @@
 
 import type { Ctx } from "./context";
 import { HttpError } from "./http";
-import { currentUser } from "./services/accounts";
+import { currentUser, isOwner } from "./services/accounts";
 import type { ProfileRecord } from "./store/types";
 
 /** A resposta de "esta rota não existe": a mesma para o painel negado e para o que de fato não existe. */
@@ -16,7 +16,7 @@ export const routeNotFound = () => new HttpError(404, "not_found", "Rota não en
 /** A conta logada, se for a do dono. */
 export async function currentAdmin(ctx: Ctx, req: Request): Promise<ProfileRecord | null> {
   const user = await currentUser(ctx, req);
-  return user && ctx.config.adminEmails.includes(user.email.trim().toLowerCase()) ? user : null;
+  return user && isOwner(ctx, user) ? user : null;
 }
 
 /** Barra quem não é o dono, com 404 (não 401/403, que confirmariam que a rota existe). */

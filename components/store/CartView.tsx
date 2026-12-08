@@ -148,6 +148,27 @@ function Sent({ order, token, payError }: { order: OrderDto; token: string; item
       Meus pedidos
     </Link>
   );
+  // pedido da conta do dono, sem pagamento: já entrou confirmado
+  if (order.status === "confirmed" && !order.payment) {
+    return (
+      <div className="mx-auto grid max-w-2xl gap-6 text-center">
+        {header}
+        <p className="text-lead text-ink-soft">
+          Conta do dono: o pedido já entrou como <strong>Confirmado</strong>, sem pagamento, e está no painel pronto para a
+          produção.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button href="/admin" size="lg">
+            Abrir o painel
+          </Button>
+          <Button href={`/pedido?c=${order.code}&t=${token}`} variant="secondary" size="lg">
+            Ver o pedido
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // pagamento pelo site: o próximo passo é pagar (o carrinho tentou abrir e não conseguiu)
   if (order.canPay) {
     return (
@@ -208,6 +229,9 @@ export function CartView() {
   const [entrega, setEntrega] = useState<EntregaValues>(EMPTY_ENTREGA);
   const [notes, setNotes] = useState("");
   const [consent, setConsent] = useState(false);
+  // conta do dono: o pedido sai sem pagamento (já confirmado), a não ser que ele queira testar o pagamento
+  const isOwner = Boolean(user?.isAdmin);
+  const [ownerCharge, setOwnerCharge] = useState(false);
   // depois da primeira tentativa de envio os erros acompanham o que a pessoa digita (somem ao corrigir)
   const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -298,8 +322,10 @@ export function CartView() {
   const shipping = shippingFor(entrega.delivery, entrega.cep);
   const waitingCep = entrega.delivery === "entrega" && !shipping;
   const grandTotal = totals.totalCents === null ? null : totals.totalCents + (shipping?.cents ?? 0);
+  // o dono pede sem pagar (a não ser que marque "cobrar pelo Mercado Pago" para testar)
+  const ownerFree = isOwner && !ownerCharge;
   // pagamento pelo site: ligado na loja e o pedido tem valor (quadro "a combinar" não tem)
-  const payNow = !!config?.payments && grandTotal !== null && (grandTotal > 0 || waitingCep);
+  const payNow = !ownerFree && !!config?.payments && grandTotal !== null && (grandTotal > 0 || waitingCep);
   const installments = formatInstallments(grandTotal);
 
   function validate(): Errors {
@@ -308,7 +334,7 @@ export function CartView() {
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 10 || digits.length > 13) next.phone = "Informe o celular com DDD (ex.: 19 99999-1234).";
     Object.assign(next, validateEntrega(entrega));
-    if (!consent) next.consent = "Aceite a política de privacidade para enviar o pedido.";
+    if (!consent && !isOwner) next.consent = "Aceite a política de privacidade para enviar o pedido.";
     return next;
   }
   const errors: Errors = attempted ? validate() : {};
@@ -355,6 +381,7 @@ export function CartView() {
         },
         consent: true,
         voucherCode: voucher?.code,
+        ...(isOwner ? { skipPayment: !ownerCharge } : {}),
       });
       history.add({ code: order.code, token, createdAt: order.createdAt, itemCount: order.items.length });
       cart.clear();
@@ -475,7 +502,9 @@ export function CartView() {
             <strong>{formatCents(grandTotal)}</strong>
           </p>
           <p className="text-sm text-ink-soft">
-            {grandTotal === null
+            {ownerFree
+              ? "Conta do dono: o pedido entra direto como Confirmado, sem pagamento."
+              : grandTotal === null
               ? "O valor final e o pagamento são combinados com você no WhatsApp."
               : payNow
                 ? `${waitingCep ? "O frete aparece quando você digitar o CEP. " : ""}Pague pelo Mercado Pago: à vista no Pix${installments ? ` ou ${installments} no cartão` : " ou no cartão"}.`
@@ -516,7 +545,7 @@ export function CartView() {
           onChange={(e) => setPhone(e.target.value)}
           error={errors.phone}
           hint={
-            payNow
+            payNow || ownerFree
               ? "Com DDD. Só para avisos sobre o pedido e a entrega, se precisar."
               : "Com DDD. É por ele que combinamos o pagamento."
           }
@@ -530,25 +559,43 @@ export function CartView() {
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
-        <CheckboxField
-          checked={consent}
-          onChange={(e) => setConsent(e.target.checked)}
-          error={errors.consent}
-          label={
-            <>
-              Li e aceito a{" "}
-              <Link
-                href="/politica-de-privacidade"
-                target="_blank"
-                className="font-semibold text-pink-deep underline underline-offset-4"
-              >
-                política de privacidade
-                <span className="sr-only"> (abre em nova aba)</span>
-              </Link>
-              .
-            </>
-          }
-        />
+        {isOwner ? (
+          <div className="grid gap-3 rounded-soft bg-gold-mist p-4">
+            <p className="text-sm font-bold">Conta do dono</p>
+            <p className="text-sm text-ink-soft">
+              {ownerCharge
+                ? "O pedido vai para o Mercado Pago como o de um cliente: use para testar o pagamento."
+                : "Sem pagamento: o pedido entra direto como Confirmado, pronto para a produção."}
+            </p>
+            {config?.payments && (
+              <CheckboxField
+                checked={ownerCharge}
+                onChange={(e) => setOwnerCharge(e.target.checked)}
+                label="Cobrar pelo Mercado Pago (para testar o pagamento)"
+              />
+            )}
+          </div>
+        ) : (
+          <CheckboxField
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            error={errors.consent}
+            label={
+              <>
+                Li e aceito a{" "}
+                <Link
+                  href="/politica-de-privacidade"
+                  target="_blank"
+                  className="font-semibold text-pink-deep underline underline-offset-4"
+                >
+                  política de privacidade
+                  <span className="sr-only"> (abre em nova aba)</span>
+                </Link>
+                .
+              </>
+            }
+          />
+        )}
 
         {failure && (
           <div className="grid gap-3">
@@ -568,9 +615,11 @@ export function CartView() {
         <Button type="submit" size="lg" disabled={submitting} icon={<ArrowRightIcon className="text-lg" />} iconPosition="end">
           {submitting
             ? "Enviando…"
-            : payNow
-              ? `Enviar pedido e pagar${!waitingCep && grandTotal ? ` ${formatCents(grandTotal)}` : ""}`
-              : "Enviar pedido"}
+            : ownerFree
+              ? "Criar pedido sem pagamento"
+              : payNow
+                ? `Enviar pedido e pagar${!waitingCep && grandTotal ? ` ${formatCents(grandTotal)}` : ""}`
+                : "Enviar pedido"}
         </Button>
         {submitting && <Loading>Registrando o pedido…</Loading>}
       </form>

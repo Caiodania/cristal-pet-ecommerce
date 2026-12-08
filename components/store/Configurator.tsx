@@ -629,7 +629,9 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
               )}
               {ready && !added && quota && (
                 <p className="text-sm text-ink-soft">
-                  {quota.remaining > 0
+                  {quota.unlimited
+                    ? "Conta do dono: gere quantas prévias quiser."
+                    : quota.remaining > 0
                     ? `Você ainda pode gerar ${quota.remaining} ${quota.remaining === 1 ? "prévia" : "prévias"} nesta conta.`
                     : "Você usou todas as prévias da sua conta. Fale com a gente no WhatsApp que a gente ajuda você."}
                 </p>

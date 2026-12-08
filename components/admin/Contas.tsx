@@ -48,7 +48,7 @@ function UserRow({ user, onChange }: { user: AdminUserDto; onChange: (next: Admi
       <td>
         <span className="cell-label">Prévias</span>
         <span className="font-semibold">
-          {user.previewsUsed} de {user.previewsLimit}
+          {user.owner ? `${user.previewsUsed} · sem limite (dono)` : `${user.previewsUsed} de ${user.previewsLimit}`}
         </span>
       </td>
       <td>
