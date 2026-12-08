@@ -31,12 +31,19 @@ async function uploadedPreview(ctx: Ctx, options: Record<string, unknown>): Prom
 }
 
 describe("cores que saem da loja (o dono fica sem o filamento)", () => {
-  it("as 6 cores de 07/12/2026 estão à venda, branco e preto inclusive", async () => {
-    for (const colorId of ["branco", "bege", "marrom", "cafe", "cinza", "preto"]) {
+  it("as 5 cores de 08/12/2026 estão à venda, branco e preto inclusive", async () => {
+    for (const colorId of ["branco", "bege", "cafe", "cinza", "preto"]) {
       const { ctx } = makeCtx(); // uma conta por cor (cada conta tem 3 prévias)
       const created = await call(ctx, "POST", "/api/previews", { json: { options: { ...OPTIONS, colorId } } });
       assert.equal(created.status, 201, `${colorId}: ${JSON.stringify(created.body)}`);
     }
+  });
+
+  it("o Caramelo saiu em 08/12/2026: prévia nova recusada, sem gastar com IA", async () => {
+    const { ctx } = makeCtx();
+    const created = await call(ctx, "POST", "/api/previews", { json: { options: { ...OPTIONS, colorId: "marrom" } } });
+    assert.equal(created.status, 400);
+    assert.match(created.body.error.message, /saiu da loja: não temos mais esse filamento/);
   });
 
   it("nova prévia numa cor fora de linha é recusada com um aviso claro, sem gastar com IA", async () => {

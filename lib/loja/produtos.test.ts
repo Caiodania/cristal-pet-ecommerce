@@ -20,9 +20,9 @@ function whileBlackRetired(work: () => void) {
   }
 }
 
-describe("cores à venda = filamentos que o dono tem (07/12/2026)", () => {
-  it("à venda: Branco, Fóssil, Caramelo, Marrom, Cinza e Preto, cada uma com hex e filamento", () => {
-    assert.deepEqual(catalog.colors.map((c) => c.label), ["Branco", "Fóssil", "Caramelo", "Marrom", "Cinza", "Preto"]);
+describe("cores à venda = filamentos que o dono tem (08/12/2026)", () => {
+  it("à venda: Branco, Fóssil, Marrom, Cinza e Preto, cada uma com hex e filamento", () => {
+    assert.deepEqual(catalog.colors.map((c) => c.label), ["Branco", "Fóssil", "Marrom", "Cinza", "Preto"]);
     for (const color of catalog.colors) {
       assert.match(color.swatch, /^#[0-9a-f]{6}$/, color.id);
       assert.ok(color.filament.length > 3, color.id);
@@ -31,12 +31,18 @@ describe("cores à venda = filamentos que o dono tem (07/12/2026)", () => {
     assert.equal(colorOf("preto")?.filament, "PLA Premium Preto Velvet (Voolt3D)");
   });
 
-  it("nenhuma cor fora de linha agora; um id nunca está nas duas listas", () => {
-    assert.deepEqual(catalog.retiredColors, []);
+  it("o Caramelo saiu da loja (08/12/2026), mas continua conhecido para o que já existe; um id nunca está nas duas listas", () => {
+    assert.deepEqual(catalog.retiredColors.map((c) => c.id), ["marrom"]);
     const ids = [...catalog.colors, ...catalog.retiredColors].map((c) => c.id);
     assert.equal(new Set(ids).size, ids.length, "um id não pode estar à venda e fora de linha ao mesmo tempo");
     assert.equal(colorOf("cafe")?.label, "Marrom");
     assert.equal(colorOf("roxo"), undefined);
+
+    const old = { sizeId: "grande", poseId: "na-pose", colorId: "marrom", petName: "Mel" };
+    assert.deepEqual(priceItem(old), { ok: true, unitCents: 29900 });
+    assert.equal(retiredColor(old)?.label, "Caramelo");
+    assert.match(productDetails(old), /Grande · Pose da foto · Caramelo/);
+    assert.equal(sculptureSpec(old).retired, true);
   });
 
   it("os ids antigos não mudam: bege = Fóssil e marrom = Caramelo (prévias e pedidos gravados)", () => {

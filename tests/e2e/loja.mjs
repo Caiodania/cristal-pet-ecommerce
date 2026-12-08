@@ -215,7 +215,7 @@ try {
   await click('label:has(input[value=sentado])') ; await next() // → cor
   await shot('01c-cor')
   const colorValues = await evaluate(`[...document.querySelectorAll('input[name=cor]')].map((i) => i.value).join(',')`)
-  check('cor: os 6 filamentos do dono (Branco, Fóssil, Caramelo, Marrom, Cinza e Preto)', colorValues === 'branco,bege,marrom,cafe,cinza,preto', colorValues)
+  check('cor: os 5 filamentos do dono (Branco, Fóssil, Marrom, Cinza e Preto; o Caramelo saiu)', colorValues === 'branco,bege,cafe,cinza,preto', colorValues)
   await click('label:has(input[value=cinza])'); await next() // → nome
   await type('input[maxlength="30"]', 'Thor')
   await shot('01d-nome')

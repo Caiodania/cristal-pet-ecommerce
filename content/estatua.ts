@@ -150,15 +150,18 @@ export const catalog: Catalog = {
   colors: [
     { id: "branco", label: "Branco", finish: "fosco", filament: "PLA Premium Branco Velvet (Voolt3D)", description: "Branco aveludado e fosco, que realça cada detalhe do pelo.", swatch: "#eeede8" },
     { id: "bege", label: "Fóssil", finish: "fosco", filament: "PLA Premium Fóssil Velvet (Voolt3D)", description: "Bege-pedra aveludado e fosco, quente e acolhedor.", swatch: "#c9b590" },
-    { id: "marrom", label: "Caramelo", finish: "fosco", filament: "PLA Matte Caramelo (Multfila)", description: "Caramelo dourado e fosco, um tom de mel.", swatch: "#bd9a5c" },
     { id: "cafe", label: "Marrom", finish: "acetinado", filament: "PLA Premium Marrom (Voolt3D)", description: "Marrom café, profundo e aconchegante, com um leve brilho.", swatch: "#69503f" },
     { id: "cinza", label: "Cinza", finish: "fosco", filament: "PLA Matte Cinza (Multfila)", description: "Cinza fosco de tom médio, discreto e moderno.", swatch: "#a5a4a0" },
     { id: "preto", label: "Preto", finish: "fosco", filament: "PLA Premium Preto Velvet (Voolt3D)", description: "Preto aveludado e fosco, elegante e cheio de contraste.", swatch: "#2a2a2b" },
   ],
 
-  // Nenhuma fora de linha hoje (branco e preto saíram em 02/12 e voltaram em
-  // 07/12/2026, agora Velvet). Cor que sair da loja vem para cá, com o mesmo id.
-  retiredColors: [],
+  // Fora de linha: o dono não tem o filamento. Prévias, carrinhos e pedidos antigos
+  // nessas cores continuam com nome; prévia e pedido novos são recusados.
+  // Histórico: branco e preto saíram em 02/12 e voltaram em 07/12/2026 (Velvet).
+  retiredColors: [
+    // Saiu em 08/12/2026: o dono não tem esse filamento.
+    { id: "marrom", label: "Caramelo", finish: "fosco", filament: "PLA Matte Caramelo (Multfila)", description: "Caramelo dourado e fosco, um tom de mel.", swatch: "#bd9a5c" },
+  ],
 
   // O antigo presente do voucher (até 07/12/2026): uma escultura de 10 cm. Não é
   // vendido nem dado mais; fica só para pedidos antigos mostrarem o tamanho.

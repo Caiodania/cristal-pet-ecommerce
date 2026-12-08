@@ -50,7 +50,7 @@ describe("priceItem", () => {
     const real = (sizeId: string, poseId: string, colorId = "bege") => priceItem({ sizeId, poseId, colorId });
     assert.deepEqual(real("pequena", "sentado"), { ok: true, unitCents: 19900 });
     assert.deepEqual(real("media", "busto", "cafe"), { ok: true, unitCents: 24000 });
-    assert.deepEqual(real("grande", "na-pose", "marrom"), { ok: true, unitCents: 29900 });
+    assert.deepEqual(real("grande", "na-pose", "preto"), { ok: true, unitCents: 29900 });
   });
 });
 

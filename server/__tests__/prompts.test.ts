@@ -29,6 +29,10 @@ describe("prompt da prévia: o que o cliente escolheu vira instrução", () => {
     for (const pose of catalog.poses) {
       assert.ok(PROMPT_POSES[pose.id], `falta a frase do tipo "${pose.id}" em providers/prompts.ts`);
     }
+    // e cor fora de linha não fica no prompt
+    for (const color of catalog.retiredColors) {
+      assert.equal(PROMPT_COLORS[color.id], undefined, `a cor "${color.id}" saiu da loja: tire a linha dela de PROMPT_COLORS`);
+    }
   });
 
   it("cada filamento chega com o hex medido e o acabamento do catálogo", () => {
@@ -139,8 +143,8 @@ describe("a prévia chega ao provedor de IA com prompt e referência", () => {
   }
 
   it("monta o prompt com as escolhas e envia a escultura da Mel como estilo", async () => {
-    const sent = await capture({}, { ...OPTIONS, poseId: "busto", colorId: "marrom", petName: "Thor" });
-    assert.match(sent.prompt, /golden caramel, a warm honey-ochre tan \(hex #BD9A5C\)/);
+    const sent = await capture({}, { ...OPTIONS, poseId: "busto", colorId: "cinza", petName: "Thor" });
+    assert.match(sent.prompt, /medium neutral gray, like smooth concrete \(hex #A5A4A0\)/);
     assert.match(sent.prompt, /Bust/);
     assert.match(sent.prompt, /"THOR"/);
     assert.match(sent.prompt, /STYLE REFERENCE/);

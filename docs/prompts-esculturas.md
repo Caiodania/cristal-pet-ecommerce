@@ -68,18 +68,18 @@ O configurador mostra uma imagem em cada opção, para o cliente ter noção do 
 
 **Tipos atualizados com as imagens do cliente:** Luna deitada em `tipo-na-pose`, Apolo sentado em `tipo-sentado` e busto de Toby em `tipo-busto`. O processamento preserva as fotos completas em WebP 640×800, sem cortar a escultura ou a base. `node scripts/opcoes-ilustrativas.mjs` mantém os tipos já existentes; `nome-exemplo` continua como referência provisória da Mel.
 
-**As cores = os filamentos do dono (07/12/2026: 6 cores).** Os fabricantes (Multfila e Voolt3D) não publicam o hex das cores, então o hex foi medido nas fotos das caixas, com a etiqueta branca como referência de luz. Esse mesmo hex vale na bolinha da cor, na simulação na foto, no texto da IA da prévia e na ficha de produção:
+**As cores = os filamentos do dono (08/12/2026: 5 cores à venda; o Caramelo saiu).** Os fabricantes (Multfila e Voolt3D) não publicam o hex das cores, então o hex foi medido nas fotos das caixas, com a etiqueta branca como referência de luz. Esse mesmo hex vale na bolinha da cor, na simulação na foto, no texto da IA da prévia e na ficha de produção:
 
 | Cor no site (id) | Filamento | Acabamento | Hex | Como saiu o hex |
 |---|---|---|---|---|
 | Branco (`branco`) | PLA Premium Branco Velvet (Voolt3D) | fosco | `#eeede8` | **de referência** (07/12): o filamento não aparece na foto da caixa (só a embalagem). Branco de PLA velvet, levemente quente. Confira com uma peça impressa |
 | Fóssil (`bege`) | PLA Premium Fóssil Velvet (Voolt3D) | fosco | `#c9b590` | medido (20/11) e conferido de novo (02/12) |
-| Caramelo (`marrom`) | PLA Matte Caramelo (Multfila) | fosco | `#bd9a5c` | medido (20/11) e conferido de novo (02/12) |
+| ~~Caramelo (`marrom`)~~ | PLA Matte Caramelo (Multfila) | fosco | `#bd9a5c` | **fora de linha desde 08/12/2026** (o dono não tem o filamento). Medido (20/11) e conferido de novo (02/12) |
 | Marrom (`cafe`) | PLA Premium Marrom (Voolt3D) | acetinado | `#69503f` | **estimado**: o filamento só aparece pela janela da caixa roxa, atrás do plástico, e a luz roxa tinge a foto. Claridade medida, tom de marrom corrigido. Confira com uma peça impressa |
 | Cinza (`cinza`) | PLA Matte Cinza (Multfila) | fosco | `#a5a4a0` | medido (20/11) e conferido de novo (02/12) |
 | Preto (`preto`) | PLA Premium Preto Velvet (Voolt3D) | fosco | `#2a2a2b` | **de referência** (07/12): o filamento não aparece na foto da caixa. Preto velvet (fosco aveludado reflete pouco e parece um carvão escuro, não preto puro). Confira com uma peça impressa |
 
-Branco e preto voltaram à loja em 07/12/2026 (de 02/12 a 07/12 ficaram fora de linha, porque o dono não tinha os filamentos). Hoje `retiredColors` está vazio. O mecanismo continua: quando o dono ficar sem um filamento, mova a cor de `colors` para `retiredColors` (e tire a linha dela de `PROMPT_COLORS`). As prévias, carrinhos e pedidos antigos nela continuam com nome; prévia, "gerar outra" e pedido novo são recusados com aviso; o carrinho antigo mostra o aviso para remover o item; a ficha de produção avisa "cor fora de linha". Os ids `bege` e `marrom` são de antes da troca de nomes e não mudam (prévias e pedidos gravados usam esses ids); por isso o Marrom é `cafe`.
+Branco e preto voltaram à loja em 07/12/2026 (de 02/12 a 07/12 ficaram fora de linha, porque o dono não tinha os filamentos). O Caramelo saiu em 08/12/2026, pelo mesmo motivo: hoje é a única cor em `retiredColors`. Para trazê-lo de volta, mova-o de novo para `colors` e devolva a linha dele em `PROMPT_COLORS` (`marrom: "golden caramel, a warm honey-ochre tan"`). O mecanismo: quando o dono ficar sem um filamento, mova a cor de `colors` para `retiredColors` (e tire a linha dela de `PROMPT_COLORS`). As prévias, carrinhos e pedidos antigos nela continuam com nome; prévia, "gerar outra" e pedido novo são recusados com aviso; o carrinho antigo mostra o aviso para remover o item; a ficha de produção avisa "cor fora de linha". Os ids `bege` e `marrom` são de antes da troca de nomes e não mudam (prévias e pedidos gravados usam esses ids); por isso o Marrom é `cafe`.
 
 As cores escuras (Marrom e Preto) ganham no prompt da prévia um pedido de luz suave que mostre o pelo e o relevo (`DARK_FILAMENT_LUMINANCE`), para a escultura não sair chapada. A simulação na foto também mostra o relevo no preto.
 
@@ -99,4 +99,4 @@ bright out-of-focus living room. Vertical 4:5. No text, no people, no watermark.
 
 `{COR}`: a descrição que a IA da prévia usa para a cor (`describeMaterial` em `server/providers/prompts.ts`, com nome, hex e acabamento do filamento). Para o busto, troque "sitting" por "bust: head, neck and upper chest only, resting on the plinth". Para `tipo-na-pose`, "lying down with front paws forward". Para `nome-exemplo`, "close-up of the plinth's front face with the word NOME in raised embossed bold serif capitals (like PT Serif Bold), a paw visible above".
 
-**Letra do nome:** a mesma em todo lugar. O arquivo 3D grava o nome com a fonte PT Serif Bold (`server/stl/letras.ts`, veja [meshy.md](meshy.md)), e o prompt da prévia (`server/providers/prompts.ts`, versão `estatua-v7`) pede essa mesma serifa forte. Ao gerar imagens novas para a loja, peça a mesma letra.
+**Letra do nome:** a mesma em todo lugar. O arquivo 3D grava o nome com a fonte PT Serif Bold (`server/stl/letras.ts`, veja [meshy.md](meshy.md)), e o prompt da prévia (`server/providers/prompts.ts`, versão `estatua-v8`) pede essa mesma serifa forte. Ao gerar imagens novas para a loja, peça a mesma letra.
