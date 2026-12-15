@@ -9,6 +9,16 @@
 // carrinho, a página "Entrega e frete" e o servidor); pedidos já feitos guardam
 // o frete do dia em que foram feitos.
 
+/**
+ * Prazo de entrega, da confirmação do pagamento até a escultura chegar (produção
+ * e transporte juntos). Passado pelo Alexandre em 15/12/2026. Aparece na página
+ * "Entrega e frete", no FAQ e no carrinho.
+ */
+export const deliveryTime = "de 20 a 30 dias";
+
+/** Retirada: sem endereço publicado, o local e o horário são combinados com o cliente. */
+export const pickupNote = "Quando a escultura ficar pronta, a gente combina com você o local e o horário para buscar.";
+
 export type FreteZone = {
   id: string;
   /** Como aparece no carrinho e no pedido: "Frete (Estado de São Paulo)". */

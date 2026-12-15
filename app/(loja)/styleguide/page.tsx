@@ -235,8 +235,8 @@ export default function StyleGuide() {
               base (1rem) · Nunito Sans
             </p>
             <p>
-              Atendemos Indaiatuba, Campinas, Valinhos e Vinhedo, de segunda a sexta
-              das 8h às 17h e aos sábados das 8h às 13h.
+              Você envia a foto, vê a prévia e recebe a escultura em casa, com o frete
+              calculado pelo CEP.
             </p>
           </div>
         </div>

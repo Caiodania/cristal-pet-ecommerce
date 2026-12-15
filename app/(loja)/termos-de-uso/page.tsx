@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ContactChannels, LegalPage, StoreIdentity, TextLink, type LegalSection } from "@/components/sections/LegalPage";
+import { ContactChannels, LegalPage, TextLink, type LegalSection } from "@/components/sections/LegalPage";
 import { catalog, previewsPerAccount } from "@/content/estatua";
 import { aiDifferences } from "@/content/ia";
 import { promo } from "@/content/promocao";
@@ -23,7 +23,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          Estes termos valem para quem usa o site e compra esculturas 3D na {site.name}. A loja é <StoreIdentity />.
+          Estes termos valem para quem usa o site e compra esculturas 3D na {site.name}.
         </p>
         <p>
           Ao criar a conta ou fazer um pedido, você declara que leu e aceita estes termos, a{" "}

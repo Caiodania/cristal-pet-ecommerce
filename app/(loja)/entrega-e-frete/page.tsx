@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FaBoxOpen, FaLocationDot, FaTruckFast } from "react-icons/fa6";
-import { LEGAL_UPDATED, legalProse } from "@/components/sections/LegalPage";
+import { ContactChannels, LEGAL_UPDATED, legalProse } from "@/components/sections/LegalPage";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { TodoTag } from "@/components/ui/Placeholder";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Accent, Section } from "@/components/ui/Section";
-import { site } from "@/content/site";
+import { deliveryTime } from "@/content/frete";
 import { formatCents } from "@/lib/loja/estimativa";
 import { shippingZones } from "@/lib/loja/frete";
 import { cn } from "@/lib/cn";
@@ -15,7 +14,7 @@ import { cn } from "@/lib/cn";
 // Fora do Google até o Alexandre confirmar os valores da tabela (TODO-CLIENTE em content/frete.ts).
 export const metadata: Metadata = {
   title: "Entrega e frete",
-  description: `Frete calculado pelo CEP, pago junto com o pedido. Retirada sem frete em ${site.address.city} - ${site.address.region}.`,
+  description: `Frete calculado pelo CEP, pago junto com o pedido, e entrega ${deliveryTime} depois do pagamento. Retirada sem frete.`,
   robots: { index: false, follow: true },
 };
 
@@ -57,9 +56,7 @@ export default function EntregaEFretePage() {
               <Card as="li" className="flex items-center justify-between gap-4">
                 <div>
                   <p className="font-display text-lg font-extrabold">Retirada com a loja</p>
-                  <p className="text-sm text-ink-soft">
-                    Em {site.address.city} - {site.address.region}
-                  </p>
+                  <p className="text-sm text-ink-soft">Local e horário combinados com você</p>
                 </div>
                 <p className="whitespace-nowrap font-display text-xl font-extrabold text-navy">Sem frete</p>
               </Card>
@@ -89,7 +86,7 @@ export default function EntregaEFretePage() {
                 <FaLocationDot aria-hidden="true" className="text-3xl text-navy" />
                 <p className="font-bold">Retirada</p>
                 <p className="text-sm text-ink-soft">
-                  Se preferir buscar, avisamos quando a escultura estiver pronta em {site.address.city}.
+                  Se preferir buscar, avisamos quando a escultura estiver pronta e combinamos o local e o horário.
                 </p>
               </li>
             </ul>
@@ -102,12 +99,11 @@ export default function EntregaEFretePage() {
             <div className={cn("mt-3 text-ink-soft", legalProse)}>
               <ul>
                 <li>
-                  <strong>Produção:</strong> <TodoTag todo="TODO-CLIENTE: prazo de produção (dias úteis depois do pagamento)" />{" "}
-                  depois do pagamento aprovado. A escultura só entra na produção depois que o pagamento é aprovado.
+                  <strong>Prazo de entrega:</strong> {deliveryTime} depois que o pagamento é aprovado, já contando a
+                  produção e o transporte. A escultura só entra na produção depois do pagamento aprovado.
                 </li>
                 <li>
-                  <strong>Transporte:</strong> <TodoTag todo="TODO-CLIENTE: prazo de transporte por região" />, contado a
-                  partir do envio. Depende da região do CEP.
+                  <strong>Retirada:</strong> a escultura fica pronta dentro desse mesmo prazo, e avisamos você.
                 </li>
               </ul>
             </div>
@@ -160,8 +156,10 @@ export default function EntregaEFretePage() {
             <div className={cn("mt-3 text-ink-soft", legalProse)}>
               <p>
                 Na retirada não há frete. Quando a escultura estiver pronta, o pedido muda para &quot;Pronto para
-                entrega&quot; e avisamos você. A retirada é na {site.address.street}, {site.address.city} -{" "}
-                {site.address.region}, {site.hoursSentence}. Leve o código do pedido (CP-…).
+                entrega&quot; e a gente combina com você o local e o horário para buscar. Leve o código do pedido (CP-…).
+              </p>
+              <p>
+                Quer saber onde é a retirada antes de comprar? Pergunte <ContactChannels />.
               </p>
             </div>
           </section>

@@ -31,15 +31,12 @@ export const site = {
       : "Olá! Tenho uma dúvida sobre a escultura 3D do meu pet.",
   },
   // E-mail da empresa, passado pelo Alexandre em 15/12/2026.
-  // TODO-CLIENTE: endereço, horário e redes abaixo ainda são os da Cristal Pet
-  // Móvel (o site anterior). Trocar pelos da AUmor de Patas.
+  // Sem endereço no site desde 15/12/2026: o que aparecia era o da Cristal Pet e
+  // o Alexandre pediu para tirar. A retirada fica com local combinado
+  // (pickupNote em content/frete.ts).
+  // TODO-CLIENTE: horário e redes abaixo ainda são os da Cristal Pet Móvel (o
+  // site anterior). Trocar pelos da AUmor de Patas.
   email: "aumordepata@gmail.com",
-
-  address: {
-    street: "Rua México, 311",
-    city: "Indaiatuba",
-    region: "SP",
-  },
 
   // NÃO é 24h. Atendimento de segunda a sábado, nestes horários.
   hours: [
@@ -55,7 +52,7 @@ export const site = {
     facebook: "https://www.facebook.com/cristal.moraes.1232/",
   },
 
-  // TODO-CLIENTE: CNPJ e razão social para o rodapé.
+  // Sem CNPJ nem razão social no site (o "A definir" das políticas saiu em 15/12/2026).
   // TODO-CLIENTE: se a AUmor de Patas tiver um site institucional, o endereço dele
   // para o rodapé apontar.
 } as const;

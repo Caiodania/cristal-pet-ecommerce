@@ -380,13 +380,13 @@ try {
   await go('/'); await waitFor(`document.querySelectorAll('h1').length === 1`, 8000); await shot('00-vitrine')
   await go('/contato'); await shot('00-contato')
   // sem WhatsApp da loja desde 15/12/2026: nenhum link nem número dela; o contato é o e-mail
-  const noStoreWa = `({ wa: [...document.querySelectorAll('a')].filter((a) => /wa\\.me/.test(a.href)).length, numero: document.documentElement.outerHTML.includes('97154'), flutuante: [...document.querySelectorAll('a')].some((a) => /WhatsApp/.test(a.getAttribute('aria-label') ?? '')), emails: document.querySelectorAll('a[href^="mailto:aumordepata@gmail.com"]').length, aba: !!document.querySelector('nav[aria-label="Atalhos"] a[href="/contato"]') })`
+  const noStoreWa = `({ wa: [...document.querySelectorAll('a')].filter((a) => /wa\\.me/.test(a.href)).length, numero: document.documentElement.outerHTML.includes('97154'), flutuante: [...document.querySelectorAll('a')].some((a) => /WhatsApp/.test(a.getAttribute('aria-label') ?? '')), emails: document.querySelectorAll('a[href^="mailto:aumordepata@gmail.com"]').length, aba: !!document.querySelector('nav[aria-label="Atalhos"] a[href="/contato"]'), endereco: /Rua México|CNPJ|A definir/.test(document.body.innerText) })`
   const contato = await evaluate(noStoreWa)
-  check('contato: sem WhatsApp da loja (sem link, número ou botão flutuante); e-mail aumordepata@gmail.com no botão, no cartão e no rodapé; aba "Contato" no celular', contato.wa === 0 && !contato.numero && !contato.flutuante && contato.emails >= 3 && contato.aba, JSON.stringify(contato))
+  check('contato: sem WhatsApp da loja (sem link, número ou botão flutuante); e-mail aumordepata@gmail.com no botão, no cartão e no rodapé; aba "Contato" no celular; sem endereço nem CNPJ', contato.wa === 0 && !contato.numero && !contato.flutuante && contato.emails >= 3 && contato.aba && !contato.endereco, JSON.stringify(contato))
   // páginas legais: texto completo, índice com âncoras e a seção da IA em destaque (o "Saiba mais" leva para #ia)
   await go('/termos-de-uso'); await shot('00-termos', true)
   const termos = await evaluate(noStoreWa)
-  check('políticas: o contato é o e-mail aumordepata@gmail.com, sem WhatsApp da loja', termos.wa === 0 && !termos.numero && /pelo e-mail aumordepata@gmail\.com/.test(await text()), JSON.stringify(termos))
+  check('políticas: o contato é o e-mail aumordepata@gmail.com, sem WhatsApp da loja nem endereço e CNPJ "A definir"', termos.wa === 0 && !termos.numero && !termos.endereco && /pelo e-mail aumordepata@gmail\.com/.test(await text()), JSON.stringify(termos))
   check('termos de uso: a seção #ia explica que a escultura é feita com IA e não é uma cópia exata', await evaluate(`!!document.querySelector('section#ia') && /não uma cópia exata/.test(document.querySelector('section#ia').innerText)`))
   await go('/politica-de-privacidade'); await shot('00-privacidade', true)
   check('política de privacidade: diz quem recebe os dados (Gemini, Meshy, Mercado Pago) e os direitos da LGPD', /Gemini/.test(await text()) && /Meshy/.test(await text()) && /Mercado Pago/.test(await text()) && /art. 18/.test(await text()))
@@ -394,6 +394,7 @@ try {
   check('trocas e devoluções: cancelamento até "Em produção", defeito e o que não é defeito', /Em produção/.test(await text()) && /Não são defeito/.test(await text()))
   await go('/entrega-e-frete'); await shot('00-entrega', true)
   check('entrega e frete: a tabela, os prazos, o recebimento e a retirada', /Valores por região/.test(await text()) && /Prazos/.test(await text()) && /Endereço e recebimento/.test(await text()) && /Retirada com a loja/.test(await text()))
+  check('entrega e frete: prazo de 20 a 30 dias e retirada com local combinado, sem endereço nem "A definir"', /Prazo de entrega: de 20 a 30 dias/.test(await text()) && /combina com você o local e o horário/.test(await text()) && !/Rua México|Indaiatuba - SP|A definir/.test(await text()))
 
   // ───────── 5. painel do dono ─────────
   phase = 'painel'
@@ -418,6 +419,8 @@ try {
   // o login ainda redireciona para a conta: abrir o menu antes disso o fecharia
   await waitFor(`location.pathname === '/minha-conta'`, 8000, 'cliente na conta')
   await click('header button[aria-label="Minha conta"]')
+  // no celular o menu às vezes demora um instante para aparecer depois do toque
+  await waitFor(`!!document.getElementById(document.querySelector('header button[aria-label="Minha conta"]')?.getAttribute('aria-controls') ?? '')`, 5000, 'menu da conta aberto')
   const customerMenu = await evaluate(`document.querySelector('header [id]:not(svg)')?.closest('div.relative')?.innerText ?? ''`)
   check('cliente comum: o menu da conta não mostra o painel', /Minha conta/.test(customerMenu) && !/Painel/.test(customerMenu), customerMenu.replace(/\n/g, ' | ').slice(0, 160))
   const customerApi = await evaluate(`Promise.all(['/api/admin/stats', '/api/auth/me'].map(async (p) => { const r = await fetch(p); return { status: r.status, body: await r.text() } }))`)

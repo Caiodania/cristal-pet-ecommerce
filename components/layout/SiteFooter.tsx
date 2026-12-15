@@ -126,7 +126,7 @@ export function SiteFooter() {
       <div data-surface="navy" className="border-t-2 border-gold bg-navy text-white">
         <p className="container-page py-4 text-sm">
           © {new Date().getFullYear()} {site.name}. Todos os direitos reservados.
-          {/* TODO-CLIENTE: CNPJ, razão social e endereço (obrigatórios na loja) */}
+          {/* sem CNPJ e endereço por enquanto (pedido do Alexandre, 15/12/2026); ver docs/pendencias.md */}
         </p>
       </div>
     </footer>

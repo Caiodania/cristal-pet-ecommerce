@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FaClock, FaEnvelope, FaLocationDot, FaWhatsapp } from "react-icons/fa6";
+import { FaClock, FaEnvelope, FaWhatsapp } from "react-icons/fa6";
 import { Card } from "@/components/ui/Card";
 import { ContactButton } from "@/components/ui/CtaButtons";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -10,6 +10,7 @@ import { buildWhatsAppUrl } from "@/lib/contato";
 
 // Provisório: título e descrição finais de SEO entram na etapa de SEO.
 // Sem WhatsApp da loja (site.whatsapp vazio), o contato é só pelo e-mail.
+// Sem endereço desde 15/12/2026: o que aparecia era o da Cristal Pet.
 export const metadata: Metadata = {
   title: "Contato",
   description: `Fale com a ${site.shortName} ${site.whatsapp ? "pelo WhatsApp ou e-mail" : "pelo e-mail"}. Atendimento de segunda a sexta, das 8h às 17h, e aos sábados, das 8h às 13h.`,
@@ -42,7 +43,7 @@ export default function ContatoPage() {
           <ContactButton message={site.contactMessages.duvida} subject={`Dúvida sobre a escultura (${site.shortName})`} />
         </div>
 
-        <ul className={cn("mx-auto mt-12 grid max-w-4xl gap-5", whatsapp ? "sm:grid-cols-2" : "md:grid-cols-3")}>
+        <ul className={cn("mx-auto mt-12 grid gap-5", whatsapp ? "max-w-4xl md:grid-cols-3" : "max-w-3xl sm:grid-cols-2")}>
           {whatsapp && site.whatsapp && (
             <Card as="li">
               <FaWhatsapp aria-hidden="true" className="text-3xl text-navy" />
@@ -74,13 +75,6 @@ export default function ContatoPage() {
             </ul>
           </Card>
 
-          <Card as="li">
-            <FaLocationDot aria-hidden="true" className="text-3xl text-navy" />
-            <h2 className="mt-3 font-display text-xl font-extrabold">Endereço</h2>
-            <address className="not-italic text-ink-soft">
-              {site.address.street}, {site.address.city} - {site.address.region}
-            </address>
-          </Card>
         </ul>
       </Section>
     </main>

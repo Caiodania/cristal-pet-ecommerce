@@ -8,6 +8,7 @@
 
 import { formatCents } from "../lib/loja/estimativa";
 import { shippingZones } from "../lib/loja/frete";
+import { deliveryTime } from "./frete";
 import { catalog, previewsPerAccount } from "./estatua";
 import { promo } from "./promocao";
 import { contactVia, site } from "./site";
@@ -32,7 +33,7 @@ export const faq: FaqItem[] = [
   },
   {
     question: "Quanto custa a escultura? Quais são os tamanhos?",
-    answer: `O preço depende só do tamanho (o tipo e a cor não mudam o valor): ${sizesAndPrices}${installmentsNote}. O frete é calculado pelo CEP no carrinho, ${freteRange}, e a retirada em ${site.address.city} não tem frete.`,
+    answer: `O preço depende só do tamanho (o tipo e a cor não mudam o valor): ${sizesAndPrices}${installmentsNote}. O frete é calculado pelo CEP no carrinho, ${freteRange}, e a retirada não tem frete.`,
   },
   ...(promo
     ? [
@@ -80,7 +81,7 @@ export const faq: FaqItem[] = [
   {
     question: "E o prazo e a entrega?",
     answer:
-      `Depois do pagamento, a escultura entra na produção e cada etapa aparece em "Meus pedidos". Na entrega, ela segue para o endereço do pedido, com o frete já pago no site; na retirada, avisamos quando estiver pronta para buscar em ${site.address.city}. Os valores do frete por região estão na página "Entrega e frete".`,
+      `O prazo de entrega é ${deliveryTime} depois da confirmação do pagamento, já contando a produção e o transporte. Cada etapa aparece em "Meus pedidos". Na entrega, a escultura segue para o endereço do pedido, com o frete já pago no site; na retirada, avisamos quando estiver pronta e combinamos com você o local e o horário. Os valores do frete por região estão na página "Entrega e frete".`,
   },
   {
     question: "Preciso criar conta? Quantas prévias posso gerar?",

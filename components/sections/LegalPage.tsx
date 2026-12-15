@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ContactButton } from "@/components/ui/CtaButtons";
-import { TodoTag } from "@/components/ui/Placeholder";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { site } from "@/content/site";
@@ -18,7 +17,7 @@ export type LegalSection = {
 };
 
 /** Data da última revisão dos textos legais (aparece no topo de cada página). */
-export const LEGAL_UPDATED = "14 de dezembro de 2026";
+export const LEGAL_UPDATED = "15 de dezembro de 2026";
 
 /** Estilo do texto corrido das páginas legais: parágrafos, listas, destaques e links. */
 export const legalProse =
@@ -27,19 +26,6 @@ export const legalProse =
 /** Link interno no meio do texto. */
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link href={href}>{children}</Link>;
-}
-
-/**
- * Quem é a loja (controladora dos dados e fornecedora). A razão social e o CNPJ
- * ainda não chegaram (TODO-CLIENTE em content/site.ts): aparecem como "A definir".
- */
-export function StoreIdentity() {
-  return (
-    <>
-      a {site.name} (razão social e CNPJ: <TodoTag todo="TODO-CLIENTE: razão social e CNPJ da loja" />), com endereço na{" "}
-      {site.address.street}, {site.address.city} - {site.address.region}
-    </>
-  );
 }
 
 /** Os canais de contato, no meio do texto. */

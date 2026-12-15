@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SelectField, TextField } from "@/components/ui/Field";
-import { site } from "@/content/site";
+import { deliveryTime, pickupNote } from "@/content/frete";
 import { api } from "@/lib/loja/api";
 import { formatCents } from "@/lib/loja/estimativa";
 import { shippingFor } from "@/lib/loja/frete";
@@ -64,10 +64,10 @@ const maskCep = (raw: string) => {
 };
 
 const methods: { id: DeliveryMethod; hint: string }[] = [
-  { id: "entrega", hint: "Frete calculado pelo CEP e pago junto com o pedido." },
+  { id: "entrega", hint: `Frete calculado pelo CEP e pago junto com o pedido. Prazo de entrega: ${deliveryTime} depois do pagamento.` },
   {
     id: "retirada",
-    hint: `Sem frete. Você busca com a gente em ${site.address.city} - ${site.address.region}, quando a escultura ficar pronta.`,
+    hint: `Sem frete. ${pickupNote}`,
   },
 ];
 

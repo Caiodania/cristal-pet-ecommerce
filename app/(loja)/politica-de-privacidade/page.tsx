@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ContactChannels, LegalPage, StoreIdentity, TextLink, type LegalSection } from "@/components/sections/LegalPage";
+import { ContactChannels, LegalPage, TextLink, type LegalSection } from "@/components/sections/LegalPage";
 import { site } from "@/content/site";
 
 // Texto escrito a partir do que o site faz de verdade (dados, serviços e prazos
@@ -20,7 +20,7 @@ const sections: LegalSection[] = [
       <>
         <p>
           Quem decide como e para que os seus dados pessoais são usados neste site (a &quot;controladora&quot;, na
-          linguagem da lei) é <StoreIdentity />.
+          linguagem da lei) é a {site.name}.
         </p>
         <p>
           Para qualquer assunto sobre os seus dados, fale com a gente <ContactChannels />.
