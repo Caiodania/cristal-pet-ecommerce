@@ -21,6 +21,7 @@ import { promo } from "@/content/promocao";
 import { portraitsOnSale } from "@/content/quadros";
 import { PromoNudge } from "./PromoNudge";
 import { PayButton } from "./PayButton";
+import { aiAcknowledgement, aiTermsHref } from "@/content/ia";
 import { useConfig } from "@/lib/loja/useConfig";
 import { VoucherField } from "./VoucherField";
 import { forgetVoucher, useSavedVoucher } from "@/lib/loja/voucher-guardado";
@@ -215,7 +216,17 @@ function Sent({ order, token, payError }: { order: OrderDto; token: string; item
 
 // ───────── Carrinho ─────────
 
-type Errors = EntregaErrors & Partial<Record<"name" | "phone" | "consent", string>>;
+type Errors = EntregaErrors & Partial<Record<"name" | "phone" | "aiAck" | "consent", string>>;
+
+/** Link para uma página legal, numa aba nova (o carrinho não se perde). */
+function LegalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} target="_blank" className="font-semibold text-pink-deep underline underline-offset-4">
+      {children}
+      <span className="sr-only"> (abre em nova aba)</span>
+    </Link>
+  );
+}
 
 export function CartView() {
   const cart = useCart();
@@ -228,6 +239,8 @@ export function CartView() {
   const [phone, setPhone] = useState("");
   const [entrega, setEntrega] = useState<EntregaValues>(EMPTY_ENTREGA);
   const [notes, setNotes] = useState("");
+  // o cliente confirma que entendeu que a escultura é feita com IA (não é uma cópia exata)
+  const [aiAck, setAiAck] = useState(false);
   const [consent, setConsent] = useState(false);
   // conta do dono: o pedido sai sem pagamento (já confirmado), a não ser que ele queira testar o pagamento
   const isOwner = Boolean(user?.isAdmin);
@@ -334,7 +347,8 @@ export function CartView() {
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 10 || digits.length > 13) next.phone = "Informe o celular com DDD (ex.: 19 99999-1234).";
     Object.assign(next, validateEntrega(entrega));
-    if (!consent && !isOwner) next.consent = "Aceite a política de privacidade para enviar o pedido.";
+    if (!aiAck && !isOwner) next.aiAck = "Confirme que entendeu como a escultura é feita para enviar o pedido.";
+    if (!consent && !isOwner) next.consent = "Aceite os termos de uso e a política de privacidade para enviar o pedido.";
     return next;
   }
   const errors: Errors = attempted ? validate() : {};
@@ -576,25 +590,32 @@ export function CartView() {
             )}
           </div>
         ) : (
-          <CheckboxField
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-            error={errors.consent}
-            label={
-              <>
-                Li e aceito a{" "}
-                <Link
-                  href="/politica-de-privacidade"
-                  target="_blank"
-                  className="font-semibold text-pink-deep underline underline-offset-4"
-                >
-                  política de privacidade
-                  <span className="sr-only"> (abre em nova aba)</span>
-                </Link>
-                .
-              </>
-            }
-          />
+          <div className="grid gap-3">
+            {/* aceite à parte e em destaque: a peça é feita com IA e não é uma cópia exata do pet */}
+            <CheckboxField
+              checked={aiAck}
+              onChange={(e) => setAiAck(e.target.checked)}
+              error={errors.aiAck}
+              label={
+                <>
+                  {aiAcknowledgement}{" "}
+                  <LegalLink href={aiTermsHref}>Saiba mais</LegalLink>
+                </>
+              }
+            />
+            <CheckboxField
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              error={errors.consent}
+              label={
+                <>
+                  Li e aceito os <LegalLink href="/termos-de-uso">termos de uso</LegalLink>, a{" "}
+                  <LegalLink href="/politica-de-privacidade">política de privacidade</LegalLink> e as regras de{" "}
+                  <LegalLink href="/trocas-e-devolucoes">trocas e devoluções</LegalLink>.
+                </>
+              }
+            />
+          </div>
         )}
 
         {failure && (

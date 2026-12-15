@@ -109,6 +109,14 @@ const type = async (selector, text) => {
   await send('Input.insertText', { text }); await sleep(120)
 }
 const go = async (p) => { await send('Page.navigate', { url: base + p }); await sleep(2500) }
+// marca todas as caixas do seletor (o carrinho tem duas: a de que a escultura é feita com IA e a dos termos)
+const tickAll = async (sel) => {
+  const n = await evaluate(`document.querySelectorAll(${JSON.stringify(sel)}).length`)
+  for (let i = 0; i < n; i++) {
+    const p = await evaluate(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; if (e.checked) return null; e.scrollIntoView({ block: "center", behavior: "instant" }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+    if (p) { await tap(p.x, p.y); await sleep(250) }
+  }
+}
 const text = () => evaluate('document.body.innerText')
 import { mkdirSync, writeFileSync as wf } from 'node:fs'
 const shotDir = process.env.SHOT_DIR
@@ -231,6 +239,7 @@ try {
   const summary = await evaluate(`document.querySelector('aside[aria-label^="Resumo"]')?.innerText`)
   check('resumo mostra tamanho, tipo, cor e nome', /Média/.test(summary) && /Sentado/.test(summary) && /Cinza/.test(summary) && /Thor/.test(summary), summary?.replace(/\n/g, ' | '))
 
+  check('o passo da foto avisa que a prévia é feita com inteligência artificial (e não é uma cópia exata)', /Feita com inteligência artificial. A prévia é criada por inteligência artificial a partir da sua foto. É uma interpretação artística do seu pet, não uma cópia exata./.test(await text()))
   check('sem login: o passo da foto avisa que a prévia precisa de conta', /Crie a sua conta grátis para ver a prévia/.test(await text()))
   await click('button', 'Gerar a prévia')
   await waitFor(`!!document.querySelector('dialog[open]')`, 8000, 'diálogo de login')
@@ -259,6 +268,7 @@ try {
   check('a prévia pronta aparece, com alt descritivo', prev.ok && /Thor/.test(prev.alt), JSON.stringify(prev))
   check('a imagem vem do servidor por link assinado', /\/api\/files\//.test(prev.src))
   check('aviso de imagem de demonstração', (await text()).includes('Imagem de demonstração'))
+  check('a prévia avisa que é uma imagem criada por IA e lista o que pode mudar, com link para os termos', /Imagem criada por inteligência artificial/.test(await text()) && /A escultura sai numa cor só/.test(await text()) && await evaluate(`[...document.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/termos-de-uso#ia")`))
   check('mostra quantas prévias ainda restam na conta', /Você ainda pode gerar 2 prévias nesta conta/.test(await text()), (await text()).match(/Você ainda[^.]*\./)?.[0])
 
   // gerar outra (mesma foto, sem novo upload)
@@ -309,7 +319,7 @@ try {
   await sleep(500)
   const errs = await evaluate(`({ invalid: [...document.querySelectorAll('[aria-invalid=true]')].map(e => e.name || e.type), focusedName: document.activeElement?.name })`)
   const wanted = ['name', 'phone', 'cep', 'street', 'number', 'neighborhood', 'city', 'state', 'checkbox']
-  check('enviar vazio: erros no nome, WhatsApp, endereço e aceite, e foca o primeiro', wanted.every((n) => errs.invalid.includes(n)) && errs.focusedName === 'name', JSON.stringify(errs))
+  check('enviar vazio: erros no nome, WhatsApp, endereço e nos dois aceites (IA e termos), e foca o primeiro', wanted.every((n) => errs.invalid.includes(n)) && errs.invalid.filter((n) => n === 'checkbox').length === 2 && errs.focusedName === 'name', JSON.stringify(errs))
   await shot('07-carrinho-erros', true)
 
   // retirada: o endereço some; voltar para a entrega traz os campos de volta
@@ -322,7 +332,7 @@ try {
   await type('input[name=name]', 'Maria Souza')
   await type('input[name=phone]', '(19) 99999-1234')
   const noCep = (await text()).replace(/\s+/g, ' ')
-  check('sem CEP: o resumo pede o CEP para o frete e mostra o total sem o frete', /Frete informe o CEP/.test(noCep) && /Total sem o frete R\$\s?240,00/.test(noCep), noCep.match(/Frete.{0,80}/)?.[0])
+  check('sem CEP: o resumo pede o CEP para o frete e mostra o total sem o frete', /Frete informe o CEP/.test(noCep) && /Total sem o frete R\$\s?199,00/.test(noCep), noCep.match(/Frete.{0,80}/)?.[0])
   // o servidor consulta o CEP no ViaCEP; aqui a resposta é simulada para o teste não depender da internet
   await evaluate(`(() => { const real = window.fetch; window.fetch = (url, init) => String(url).includes('/api/cep/') ? Promise.resolve(new Response(JSON.stringify({ found: true, address: { street: 'Rua das Flores', neighborhood: 'Centro', city: 'Indaiatuba', state: 'SP' } }), { status: 200, headers: { 'content-type': 'application/json' } })) : real(url, init) })()`)
   await type('input[name=cep]', '13330000')
@@ -334,20 +344,21 @@ try {
   const freteText = withCep.match(/Frete \(Indaiatuba\) R\$\s?(\d+),(\d{2})/)
   const freteCents = freteText ? Number(freteText[1]) * 100 + Number(freteText[2]) : NaN
   const brl = (cents) => `R\\$\\s?${Math.floor(cents / 100).toLocaleString('pt-BR')},${String(cents % 100).padStart(2, '0')}`
-  check('com o CEP: o frete de Indaiatuba aparece no resumo e junto do endereço, e o total já o inclui', freteCents > 0 && /Frete para Indaiatuba: R\$/.test(withCep) && new RegExp(`Total ${brl(24000 + freteCents)}`).test(withCep), withCep.match(/Frete.{0,80}/)?.[0])
+  check('com o CEP: o frete de Indaiatuba aparece no resumo e junto do endereço, e o total já o inclui', freteCents > 0 && /Frete para Indaiatuba: R\$/.test(withCep) && new RegExp(`Total ${brl(19900 + freteCents)}`).test(withCep), withCep.match(/Frete.{0,80}/)?.[0])
   const tableLink = await evaluate(`[...document.querySelectorAll('a')].find((a) => /Ver a tabela de frete/.test(a.textContent))?.getAttribute('href')`)
   check('o carrinho leva à tabela de frete', tableLink === '/entrega-e-frete', tableLink)
   await type('input[name=number]', '123')
   await type('input[name=complement]', 'Casa 2')
   await shot('07c-carrinho-endereco', true)
-  await click('input[type=checkbox]')
+  check('o carrinho pede o aceite de que a escultura é feita com IA (não é uma cópia exata), à parte dos termos', /Entendi que a escultura é uma interpretação artística feita com inteligência artificial/.test(await text()) && /Li e aceito os termos de uso/.test(await text()) && /as regras de trocas e devoluções/.test(await text()))
+  await tickAll('form input[type=checkbox]')
   await click('button', 'Enviar pedido')
   await waitFor(`document.body.innerText.includes('Pedido registrado')`, 15000, 'pedido registrado')
   await shot('08-pedido-enviado')
   const sent = await evaluate(`({ code: document.body.innerText.match(/CP-[A-Z0-9]{6}/)?.[0], wa: [...document.querySelectorAll('a')].find(a => /Enviar o pedido pelo WhatsApp/.test(a.textContent))?.href, track: [...document.querySelectorAll('a')].find(a => /Ver o pedido/.test(a.textContent))?.getAttribute('href') })`)
   check('pedido registrado com código CP-XXXXXX', /^CP-[A-Z0-9]{6}$/.test(sent.code ?? ''), sent.code)
   const msg = decodeURIComponent(sent.wa.split('text=')[1] ?? '')
-  check('mensagem do WhatsApp (pagamento desligado) traz o código, a escultura, o frete, o total com as parcelas e o link', msg.includes(sent.code) && /1x Escultura 3D · Média · Sentado · Cinza · "Thor"/.test(msg) && new RegExp(`Frete \\(Indaiatuba\\): ${brl(freteCents)}`).test(msg) && new RegExp(`Total: ${brl(24000 + freteCents)} à vista ou 6x de ${brl(Math.round((24000 + freteCents) / 6))} sem juros`).test(msg) && /Acompanhar: http.*\/pedido\?c=.*&t=/.test(msg), msg.replace(/\n/g, ' ⏎ '))
+  check('mensagem do WhatsApp (pagamento desligado) traz o código, a escultura, o frete, o total com as parcelas e o link', msg.includes(sent.code) && /1x Escultura 3D · Média · Sentado · Cinza · "Thor"/.test(msg) && new RegExp(`Frete \\(Indaiatuba\\): ${brl(freteCents)}`).test(msg) && new RegExp(`Total: ${brl(19900 + freteCents)} à vista ou 6x de ${brl(Math.round((19900 + freteCents) / 6))} sem juros`).test(msg) && /Acompanhar: http.*\/pedido\?c=.*&t=/.test(msg), msg.replace(/\n/g, ' ⏎ '))
   check('o link do WhatsApp vai para o número da loja, em nova aba', /^https:\/\/wa\.me\/5519971548471\?text=/.test(sent.wa))
   const after = await evaluate(`({ cart: localStorage.getItem('cp:carrinho:v1'), orders: JSON.parse(localStorage.getItem('cp:pedidos:v1') || '[]') })`)
   check('carrinho esvaziou e o pedido ficou no histórico deste aparelho', JSON.parse(after.cart).length === 0 && after.orders[0]?.code === sent.code)
@@ -369,6 +380,15 @@ try {
   await shot('09b-meus-pedidos')
   await go('/'); await waitFor(`document.querySelectorAll('h1').length === 1`, 8000); await shot('00-vitrine')
   await go('/contato'); await shot('00-contato')
+  // páginas legais: texto completo, índice com âncoras e a seção da IA em destaque (o "Saiba mais" leva para #ia)
+  await go('/termos-de-uso'); await shot('00-termos', true)
+  check('termos de uso: a seção #ia explica que a escultura é feita com IA e não é uma cópia exata', await evaluate(`!!document.querySelector('section#ia') && /não uma cópia exata/.test(document.querySelector('section#ia').innerText)`))
+  await go('/politica-de-privacidade'); await shot('00-privacidade', true)
+  check('política de privacidade: diz quem recebe os dados (Gemini, Meshy, Mercado Pago) e os direitos da LGPD', /Gemini/.test(await text()) && /Meshy/.test(await text()) && /Mercado Pago/.test(await text()) && /art. 18/.test(await text()))
+  await go('/trocas-e-devolucoes'); await shot('00-trocas', true)
+  check('trocas e devoluções: cancelamento até "Em produção", defeito e o que não é defeito', /Em produção/.test(await text()) && /Não são defeito/.test(await text()))
+  await go('/entrega-e-frete'); await shot('00-entrega', true)
+  check('entrega e frete: a tabela, os prazos, o recebimento e a retirada', /Valores por região/.test(await text()) && /Prazos/.test(await text()) && /Endereço e recebimento/.test(await text()) && /Retirada com a loja/.test(await text()))
 
   // ───────── 5. painel do dono ─────────
   phase = 'painel'
@@ -443,7 +463,7 @@ try {
   await shot('12-admin-detalhe', true)
   const detail = await evaluate(`document.body.innerText`)
   check('detalhe: forma de entrega, destinatário, WhatsApp e endereço completo para a etiqueta', /Entrega no endereço/.test(detail) && /Maria Souza/.test(detail) && detail.includes('(19) 99999-1234') && detail.includes('Rua das Flores, 123 - Casa 2') && detail.includes('Centro') && detail.includes('Indaiatuba - SP') && detail.includes('CEP 13330-000'))
-  check('detalhe: escultura, tamanho, pose, valor e conta do cliente', /Média/.test(detail) && /Sentado/.test(detail) && /R\$\s?240,00/.test(detail) && detail.includes(accountEmail))
+  check('detalhe: escultura, tamanho, pose, valor e conta do cliente', /Média/.test(detail) && /Sentado/.test(detail) && /R\$\s?199,00/.test(detail) && detail.includes(accountEmail))
   check('detalhe: foto original e prévia aprovada lado a lado', (await evaluate(`document.querySelectorAll('button[aria-label^="Ampliar"]').length`)) === 2)
   await click('button[aria-label="Ampliar: Foto original"]')
   await waitFor(`!!document.querySelector('dialog[open]')`, 5000)
@@ -667,32 +687,32 @@ try {
     await go('/carrinho')
     await waitFor(`document.body.innerText.includes('Voucher ${firstCode} aplicado')`, 10000, `voucher aplicado sozinho (visita ${visit})`)
   }
-  // a Grande (R$ 299) com 10%: − R$ 29,90 → R$ 269,10; o frete fica de fora do desconto
+  // a Grande (R$ 240) com 10%: − R$ 24,00 → R$ 216,00; o frete fica de fora do desconto
   const voucherCart = (await text()).replace(/\s+/g, ' ')
   check(
-    'o carrinho aplica sozinho o voucher do link: 10% na escultura (Grande, − R$ 29,90), sem Mini de 10 cm; na entrega, falta o frete',
-    /aplicado: 10% de desconto nas esculturas/.test(voucherCart) && new RegExp(`Voucher ${firstCode} \\(10%\\) − ${brl(2990)}`).test(voucherCart) &&
-      new RegExp(`Total sem o frete ${brl(26910)}`).test(voucherCart) && /Grande/.test(voucherCart) && !/Mini|10 cm/.test(voucherCart),
+    'o carrinho aplica sozinho o voucher do link: 10% na escultura (Grande, − R$ 24,00), sem Mini de 10 cm; na entrega, falta o frete',
+    /aplicado: 10% de desconto nas esculturas/.test(voucherCart) && new RegExp(`Voucher ${firstCode} \\(10%\\) − ${brl(2400)}`).test(voucherCart) &&
+      new RegExp(`Total sem o frete ${brl(21600)}`).test(voucherCart) && /Grande/.test(voucherCart) && !/Mini|10 cm/.test(voucherCart),
     voucherCart.match(/Voucher .{0,60}|Total.{0,30}/g)?.join(' | '),
   )
   await click('label', 'Retirada com a loja')
   const pickupCart = (await text()).replace(/\s+/g, ' ')
-  check('voucher com retirada: sem frete, total R$ 269,10', /Retirada com a loja Sem frete/.test(pickupCart) && new RegExp(`Total ${brl(26910)}`).test(pickupCart), pickupCart.match(/Retirada com a loja Sem.{0,60}/)?.[0])
+  check('voucher com retirada: sem frete, total R$ 216,00', /Retirada com a loja Sem frete/.test(pickupCart) && new RegExp(`Total ${brl(21600)}`).test(pickupCart), pickupCart.match(/Retirada com a loja Sem.{0,60}/)?.[0])
   await shot('22-carrinho-voucher', true)
   await type('input[name=phone]', '(19) 99999-1234')
-  await click('form input[type=checkbox]')
+  await tickAll('form input[type=checkbox]')
   await click('button', 'Enviar pedido')
   await waitFor(`document.body.innerText.includes('Pedido registrado')`, 15000, 'pedido com voucher registrado')
   const voucherSent = await evaluate(`({ wa: [...document.querySelectorAll('a')].find(a => /Enviar o pedido pelo WhatsApp/.test(a.textContent))?.href ?? '', track: [...document.querySelectorAll('a')].find((a) => /Ver o pedido/.test(a.textContent))?.getAttribute('href') ?? '' })`)
   const voucherMsg = decodeURIComponent(voucherSent.wa.split('text=')[1] ?? '')
-  check('voucher: a mensagem do pedido traz o desconto do voucher e o total com ele', new RegExp(`Voucher ${firstCode} \\(10%\\): − ${brl(2990)}`).test(voucherMsg) && new RegExp(`Total: ${brl(26910)}`).test(voucherMsg), voucherMsg.replace(/\n/g, ' ⏎ '))
+  check('voucher: a mensagem do pedido traz o desconto do voucher e o total com ele', new RegExp(`Voucher ${firstCode} \\(10%\\): − ${brl(2400)}`).test(voucherMsg) && new RegExp(`Total: ${brl(21600)}`).test(voucherMsg), voucherMsg.replace(/\n/g, ' ⏎ '))
   check('voucher: depois do pedido, o voucher sai deste aparelho', !(await evaluate(`!!document.querySelector('aside[aria-label="Seu voucher"]')`)))
   await shot('23-voucher-enviado', true)
   check('voucher: o botão leva ao pedido', /^\/pedido\?c=CP-/.test(voucherSent.track), voucherSent.track)
   await go(voucherSent.track)
   await waitFor(`document.body.innerText.includes('Andamento')`, 10000, 'página do pedido com voucher')
   const voucherPage = (await text()).replace(/\s+/g, ' ')
-  check('página do pedido: mostra o desconto do voucher e o total com ele', new RegExp(`Desconto do voucher ${firstCode} − ${brl(2990)}`).test(voucherPage) && new RegExp(`Total ${brl(26910)}`).test(voucherPage), voucherPage.match(/Desconto do voucher.{0,40}|Total.{0,20}/g)?.join(' | '))
+  check('página do pedido: mostra o desconto do voucher e o total com ele', new RegExp(`Desconto do voucher ${firstCode} − ${brl(2400)}`).test(voucherPage) && new RegExp(`Total ${brl(21600)}`).test(voucherPage), voucherPage.match(/Desconto do voucher.{0,40}|Total.{0,20}/g)?.join(' | '))
 
   // esqueci a senha: a resposta é a mesma exista ou não a conta
   await go('/esqueci-a-senha')

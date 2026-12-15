@@ -35,6 +35,9 @@ export function Showcase() {
           <SculptureCard key={item.id} item={item} />
         ))}
       </Carousel>
+      <p className="mt-6 text-center text-sm text-ink-soft">
+        As esculturas destes exemplos são prévias criadas por inteligência artificial a partir das fotos dos pets.
+      </p>
     </Section>
   );
 }

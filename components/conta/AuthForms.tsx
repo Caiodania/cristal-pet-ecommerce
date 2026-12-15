@@ -293,7 +293,7 @@ export function SignupForm({
     if (!EMAIL.test(email.trim())) found.email = "Informe um e-mail válido.";
     if (password.length < 8) found.password = "A senha precisa ter pelo menos 8 caracteres.";
     else if (!/\p{L}/u.test(password)) found.password = "Misture letras na senha: só números é fácil de adivinhar.";
-    if (!consent) found.consent = "Aceite a política de privacidade para criar a conta.";
+    if (!consent) found.consent = "Aceite a política de privacidade e os termos de uso para criar a conta.";
     setErrors(found);
     setGeneral(undefined);
     if (Object.keys(found).length) {

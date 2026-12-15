@@ -25,6 +25,7 @@ import { openAuth } from "@/lib/loja/dialogo-conta";
 import { formatCents, formatInstallments } from "@/lib/loja/estimativa";
 import type { ItemConfig, PreviewDto } from "@/lib/loja/tipos";
 import { useConfig } from "@/lib/loja/useConfig";
+import { AiNotice } from "./AiNotice";
 import { GeneratingCard } from "./GeneratingCard";
 import { OptionGroup } from "./OptionGroup";
 import { ColorVisual, OptionVisual, SizeVisual } from "./OptionVisuals";
@@ -537,6 +538,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                   </div>
                 </div>
               )}
+              <AiNotice />
               <PhotoDropzone photo={photo} onChange={chosePhoto} onBusyChange={setPhotoBusy} petName={petName.trim() || undefined} productType={productType} tips={isPortrait ? portraitPhotoTips : undefined} />
             </div>
           )}
@@ -599,6 +601,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                   {config?.imageProvider.mode === "mock" && (
                     <p className="text-center text-sm text-ink-soft">Imagem de demonstração: não é uma arte gerada a partir da sua foto.</p>
                   )}
+                  {!isPortrait && <AiNotice variant="full" />}
                   {isPortrait && <p className="text-center text-sm text-ink-soft">Confira o rosto, as cores e o nome. A prévia orienta a arte; impressão e acabamento serão confirmados com você antes da produção.</p>}
                   {stale && <Alert tone="info">Você mudou as opções. Gere a prévia de novo para ver como fica.</Alert>}
                 </div>

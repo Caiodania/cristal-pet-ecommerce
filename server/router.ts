@@ -319,7 +319,7 @@ const routes: Route[] = [
       const body = requireRecord(await readJson(req));
       // a conta do dono não aceita a política da própria loja
       if (body.consent !== true && !owner) {
-        throw new HttpError(400, "consent_required", "Aceite a política de privacidade para enviar o pedido.");
+        throw new HttpError(400, "consent_required", "Aceite os termos de uso e a política de privacidade para enviar o pedido.");
       }
       if (body.skipPayment !== undefined && typeof body.skipPayment !== "boolean") {
         throw new HttpError(400, "invalid_input", "skipPayment deve ser verdadeiro ou falso.");

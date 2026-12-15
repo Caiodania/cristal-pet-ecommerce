@@ -112,7 +112,7 @@ describe("conta do dono: pedido sem pagamento", () => {
     assert.deepEqual(order.timeline.map((e: { status: string }) => e.status), ["new", "confirmed"]);
     assert.equal(order.timeline[1].note, OWNER_ORDER_NOTE);
     // o valor continua registrado (com o frete), para o controle do dono
-    assert.equal(order.estimateCents, 24000 + 1000);
+    assert.equal(order.estimateCents, 19900 + 1000);
 
     // não dá para abrir o pagamento depois
     const pay = await call(ctx, "POST", `/api/orders/${order.code}/pay?t=${res.body.token}`);

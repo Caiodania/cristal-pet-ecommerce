@@ -15,7 +15,7 @@ const FAKE_TEST_TOKEN = "APP_USR-2222222222222222-112210-0123456789abcdef0123456
 let nets = 0;
 const netOf = () => `198.51.${100 + (++nets >> 8)}.${nets & 255}`;
 
-/** Um pedido de uma escultura Média (R$ 240,00), pronto para pagar. Com retirada (sem frete), a não ser que o teste mande outro cliente. */
+/** Um pedido de uma escultura Média (R$ 199,00), pronto para pagar. Com retirada (sem frete), a não ser que o teste mande outro cliente. */
 async function newOrder(ctx: Ctx, as = "ana@exemplo.com", customer: object = PICKUP) {
   const ip = netOf();
   const preview = await readyPreview(ctx, { as, ip });
@@ -97,7 +97,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
     const page = await call(ctx, "GET", link.body.url);
     assert.equal(page.status, 200);
     assert.match(String(page.body), new RegExp(code));
-    assert.match(String(page.body), /240,00/);
+    assert.match(String(page.body), /199,00/);
 
     // o cliente aprova: volta para o pedido, como o Mercado Pago faz
     const params = new URL(link.body.url, "http://localhost:8888").searchParams;
@@ -119,7 +119,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
     assert.equal(synced.status, 200);
     assert.equal(synced.body.status, "confirmed");
     assert.equal(synced.body.payment.status, "approved");
-    assert.equal(synced.body.payment.paidCents, 24000);
+    assert.equal(synced.body.payment.paidCents, 19900);
     assert.equal(synced.body.payment.method, "pix");
     assert.equal(synced.body.canPay, false);
     const last = synced.body.timeline.at(-1);
@@ -147,7 +147,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
   it("recusado: o pedido continua Novo e dá para tentar de novo; o Pix pago depois confirma", async () => {
     const { ctx } = mockCtx();
     const { code, token } = await newOrder(ctx);
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "rejected", method: "credit_card" });
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "rejected", method: "credit_card" });
     const rejected = await sync(ctx, code, token);
     assert.equal(rejected.body.status, "new");
     assert.equal(rejected.body.payment.status, "rejected");
@@ -155,7 +155,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
     assert.equal((await pay(ctx, code, token)).status, 200);
 
     // gerou um Pix e ainda não pagou: pendente (ainda pode pagar de outra forma)
-    const pix = mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "pending" });
+    const pix = mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "pending" });
     const pending = await sync(ctx, code, token);
     assert.equal(pending.body.payment.status, "pending");
     assert.equal(pending.body.canPay, true);
@@ -170,7 +170,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
   it("cartão em análise: não deixa pagar de novo (evita cobrança dupla)", async () => {
     const { ctx } = mockCtx();
     const { code, token } = await newOrder(ctx);
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "in_process", method: "credit_card" });
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "in_process", method: "credit_card" });
     const res = await pay(ctx, code, token);
     assert.equal(res.status, 409);
     assert.equal(res.body.error.code, "payment_in_process");
@@ -194,10 +194,10 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
   it("dois pagamentos aprovados: o primeiro vale e o dono recebe um aviso (uma vez só) para devolver um", async () => {
     const { ctx } = mockCtx();
     const { code, token } = await newOrder(ctx);
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "approved" });
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "approved" });
     const first = await sync(ctx, code, token);
     const firstId = (await ctx.store.getOrderByCode(code))!.paymentId;
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "approved", method: "credit_card" });
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "approved", method: "credit_card" });
     await sync(ctx, code, token);
     await sync(ctx, code, token);
     const stored = (await ctx.store.getOrderByCode(code))!;
@@ -216,7 +216,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
 
     // um pagamento único devolvido aparece como devolvido
     const other = await newOrder(ctx, "bia@exemplo.com");
-    const only = mockOf(ctx).simulate({ orderCode: other.code, amountCents: 24000, status: "approved" });
+    const only = mockOf(ctx).simulate({ orderCode: other.code, amountCents: 19900, status: "approved" });
     await sync(ctx, other.code, other.token);
     mockOf(ctx).setStatus(only.id, "refunded");
     assert.equal((await sync(ctx, other.code, other.token)).body.payment.status, "refunded");
@@ -229,7 +229,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
     const [row] = (await call(ctx, "GET", `/api/admin/orders?q=${code}`, { cookie })).body.orders;
     await call(ctx, "PATCH", `/api/admin/orders/${row.id}`, { cookie, json: { status: "canceled" } });
     assert.equal((await pay(ctx, code, token)).body.error.code, "cannot_pay");
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "approved" });
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "approved" });
     const res = await call(ctx, "POST", `/api/admin/orders/${row.id}/payment/sync`, { cookie, json: {} });
     assert.equal(res.status, 200);
     assert.equal(res.body.status, "canceled");
@@ -239,7 +239,7 @@ describe("pagamento: fluxo do pedido (simulado)", () => {
   it("MODEL_AUTO=confirmed: o pagamento aprovado também dispara o arquivo 3D", async () => {
     const { ctx } = mockCtx({ MODEL_AUTO: "confirmed" });
     const { code, token } = await newOrder(ctx);
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "approved" });
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "approved" });
     await sync(ctx, code, token);
     const cookie = await adminCookie(ctx);
     const [row] = (await call(ctx, "GET", `/api/admin/orders?q=${code}`, { cookie })).body.orders;
@@ -311,7 +311,7 @@ function mpCtx(payments: Record<string, unknown>, env: TestEnv = {}, opts: { fai
   return { ...made, ...fake };
 }
 
-const mpPayment = (id: number, ref: string, status: string, amount = 240) => ({
+const mpPayment = (id: number, ref: string, status: string, amount = 199) => ({
   id,
   status,
   status_detail: status === "approved" ? "accredited" : "cc_rejected_other_reason",
@@ -342,7 +342,7 @@ describe("pagamento: Mercado Pago", () => {
     const body = created.body as ReturnType<typeof preferenceBody>;
     assert.equal(body.external_reference, code);
     assert.equal(body.items.length, 1);
-    assert.equal(body.items[0].unit_price, 240);
+    assert.equal(body.items[0].unit_price, 199);
     assert.equal(body.items[0].currency_id, "BRL");
     assert.equal(body.items[0].title, "Escultura 3D de Thor");
     assert.equal(body.back_urls.success, `https://loja.exemplo/pedido?c=${code}&t=${token}&pagamento=retorno`);
@@ -526,22 +526,22 @@ describe("frete pelo site (tabela por CEP)", () => {
     const { code, token, order } = await newOrder(ctx, "ana@exemplo.com", CUSTOMER);
     assert.deepEqual(order.shipping, { zoneId: "local", label: "Indaiatuba", cents: local });
     assert.equal(order.deliveryMethod, "entrega");
-    assert.equal(order.estimateCents, 24000 + local);
+    assert.equal(order.estimateCents, 19900 + local);
     assert.equal(order.canPay, true);
 
     const stored = await ctx.store.getOrderByCode(code);
     assert.deepEqual(checkoutItems(stored!).map((i) => [i.id, i.unitCents]).at(-1), ["frete", local]);
     const link = await pay(ctx, code, token);
-    assert.equal(new URL(link.body.url, "http://localhost").searchParams.get("valor"), String(24000 + local));
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000 + local, status: "approved", method: "pix" });
+    assert.equal(new URL(link.body.url, "http://localhost").searchParams.get("valor"), String(19900 + local));
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900 + local, status: "approved", method: "pix" });
     const after = await sync(ctx, code, token);
-    assert.deepEqual([after.body.status, after.body.payment.paidCents], ["confirmed", 24000 + local]);
+    assert.deepEqual([after.body.status, after.body.payment.paidCents], ["confirmed", 19900 + local]);
   });
 
   it("pago sem o frete (valor menor que o total) não confirma o pedido: o dono recebe o aviso", async () => {
     const { ctx } = mockCtx();
     const { code, token } = await newOrder(ctx, "ana@exemplo.com", CUSTOMER);
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000, status: "approved", method: "pix" });
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 19900, status: "approved", method: "pix" });
     const after = await sync(ctx, code, token);
     assert.equal(after.body.status, "new");
     const admin = await call(ctx, "GET", `/api/admin/orders/${(await ctx.store.getOrderByCode(code))!.id}`, { cookie: await adminCookie(ctx) });
@@ -552,11 +552,11 @@ describe("frete pelo site (tabela por CEP)", () => {
     const { ctx } = mockCtx();
     const far = await newOrder(ctx, "ana@exemplo.com", { ...CUSTOMER, address: { ...CUSTOMER.address, cep: "69005-000", city: "Manaus", state: "AM" }, shipping: { cents: 1 }, estimateCents: 1 });
     assert.equal(far.order.shipping.zoneId, "brasil");
-    assert.equal(far.order.estimateCents, 24000 + frete.fallback.priceCents);
+    assert.equal(far.order.estimateCents, 19900 + frete.fallback.priceCents);
     const pickup = await newOrder(ctx, "bia@exemplo.com", PICKUP);
     assert.equal(pickup.order.shipping, undefined);
     assert.equal(pickup.order.deliveryMethod, "retirada");
-    assert.equal(pickup.order.estimateCents, 24000);
+    assert.equal(pickup.order.estimateCents, 19900);
   });
 
   it("com voucher e entrega, o desconto não vale para o frete", async () => {
@@ -572,12 +572,12 @@ describe("frete pelo site (tabela por CEP)", () => {
       json: { previewIds: [id], customer: CUSTOMER, consent: true, voucherCode: batch.body.vouchers[0].code },
     });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    // Média: 240 − 24 (10%) = 216, mais o frete inteiro
-    assert.equal(res.body.order.voucherDiscountCents, 2400);
-    assert.equal(res.body.order.estimateCents, 21600 + local);
+    // Média: 199 − 19,90 (10%) = 179,10, mais o frete inteiro
+    assert.equal(res.body.order.voucherDiscountCents, 1990);
+    assert.equal(res.body.order.estimateCents, 17910 + local);
     assert.equal(res.body.order.canPay, true);
     const stored = await ctx.store.getOrderByCode(res.body.order.code);
-    assert.deepEqual(checkoutItems(stored!).map((i) => i.unitCents), [21600 + local]);
+    assert.deepEqual(checkoutItems(stored!).map((i) => i.unitCents), [17910 + local]);
   });
 });
 
@@ -604,22 +604,22 @@ describe("pagamento e voucher juntos", () => {
   it("o Mercado Pago cobra o total já com os 10% do voucher e, pago, o pedido é confirmado", async () => {
     const { ctx } = mockCtx();
     const { order, token, code } = await voucherOrder(ctx, ["grande"]);
-    assert.deepEqual([order.voucherDiscountCents, order.estimateCents, order.canPay], [2990, 26910, true]);
+    assert.deepEqual([order.voucherDiscountCents, order.estimateCents, order.canPay], [2400, 21600, true]);
     const res = await pay(ctx, code, token);
     assert.equal(res.status, 200);
-    assert.equal(new URL(res.body.url, "http://localhost").searchParams.get("valor"), "26910");
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 26910, status: "approved", method: "pix" });
+    assert.equal(new URL(res.body.url, "http://localhost").searchParams.get("valor"), "21600");
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 21600, status: "approved", method: "pix" });
     const after = await sync(ctx, code, token);
-    assert.deepEqual([after.body.status, after.body.payment.status, after.body.payment.paidCents], ["confirmed", "approved", 26910]);
+    assert.deepEqual([after.body.status, after.body.payment.status, after.body.payment.paidCents], ["confirmed", "approved", 21600]);
   });
 
   it("pago no preço cheio, sem o desconto, não confirma: o valor tem de ser o do pedido", async () => {
     const { ctx } = mockCtx();
     const { token, code } = await voucherOrder(ctx, ["grande", "media"]);
-    // 299 + 240 − 24 (promoção) = 515 → voucher 51,50 → 463,50
-    mockOf(ctx).simulate({ orderCode: code, amountCents: 29900 + 24000, status: "approved", method: "pix" });
+    // 240 + 199 − 19,90 (promoção) = 419,10 → voucher 41,91 → 377,19
+    mockOf(ctx).simulate({ orderCode: code, amountCents: 24000 + 19900, status: "approved", method: "pix" });
     const after = await sync(ctx, code, token);
     assert.equal(after.body.status, "new");
-    assert.equal(after.body.estimateCents, 46350);
+    assert.equal(after.body.estimateCents, 37719);
   });
 });

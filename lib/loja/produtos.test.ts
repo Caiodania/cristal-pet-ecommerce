@@ -39,7 +39,7 @@ describe("cores à venda = filamentos que o dono tem (08/12/2026)", () => {
     assert.equal(colorOf("roxo"), undefined);
 
     const old = { sizeId: "grande", poseId: "na-pose", colorId: "marrom", petName: "Mel" };
-    assert.deepEqual(priceItem(old), { ok: true, unitCents: 29900 });
+    assert.deepEqual(priceItem(old), { ok: true, unitCents: 24000 });
     assert.equal(retiredColor(old)?.label, "Caramelo");
     assert.match(productDetails(old), /Grande · Pose da foto · Caramelo/);
     assert.equal(sculptureSpec(old).retired, true);
@@ -53,7 +53,7 @@ describe("cores à venda = filamentos que o dono tem (08/12/2026)", () => {
   it("escultura antiga numa cor que saiu: tem preço e nome (carrinho e pedido antigos), mas é marcada como fora de linha", () => {
     whileBlackRetired(() => {
       const old = { sizeId: "media", poseId: "sentado", colorId: "preto", petName: "Mel" };
-      assert.deepEqual(priceItem(old), { ok: true, unitCents: 24000 });
+      assert.deepEqual(priceItem(old), { ok: true, unitCents: 19900 });
       assert.equal(retiredColor(old)?.label, "Preto");
       assert.equal(retiredColor({ ...old, colorId: "cinza" }), undefined);
       assert.equal(retiredColor({ productType: "quadro", sizeId: "30x40", styleId: "aquarela", frameId: "natural" }), undefined);
@@ -78,11 +78,11 @@ describe("cores à venda = filamentos que o dono tem (08/12/2026)", () => {
   });
 });
 
-describe("tamanhos (08/12/2026: Pequena 10 cm por R$ 149, Média 15 cm e Grande 20 cm com os preços de antes)", () => {
-  it("os tamanhos à venda têm as alturas novas; a Pequena custa R$ 149, a Média e a Grande não mudaram", () => {
+describe("tamanhos e preços (alturas de 08/12/2026, preços de 14/12/2026)", () => {
+  it("Pequena 10 cm por R$ 149, Média 15 cm por R$ 199 e Grande 20 cm por R$ 240", () => {
     assert.deepEqual(
       catalog.sizes.map((s) => [s.id, s.cm, s.priceCents]),
-      [["pequena", 10, 14900], ["media", 15, 24000], ["grande", 20, 29900]],
+      [["pequena", 10, 14900], ["media", 15, 19900], ["grande", 20, 24000]],
     );
     assert.equal(sculptureSize("pequena", catalog.version)?.cm, 10);
     assert.equal(sculptureSize("grande")?.cm, 20);

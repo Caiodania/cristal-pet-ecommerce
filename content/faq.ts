@@ -12,7 +12,7 @@ import { catalog, previewsPerAccount } from "./estatua";
 import { promo } from "./promocao";
 import { site } from "./site";
 
-/** "Pequena (10 cm), R$ 149,00; Média (15 cm), R$ 240,00 e Grande (20 cm), R$ 299,00" */
+/** "Pequena (10 cm), R$ 149,00; Média (15 cm), R$ 199,00 e Grande (20 cm), R$ 240,00" */
 const sizesAndPrices = catalog.sizes
   .map((s) => `${s.label}${s.cm ? ` (${s.cm} cm)` : ""}, ${formatCents(s.priceCents)}`)
   .join("; ")
@@ -53,14 +53,24 @@ export const faq: FaqItem[] = [
       "Use uma foto com um pet só, de preferência de corpo inteiro, com boa iluminação e fundo simples. Quanto mais nítida a foto, mais fiel fica a escultura.",
   },
   {
+    question: "A escultura fica idêntica ao meu pet?",
+    answer:
+      "Não exatamente, e é importante saber disso antes de pedir. A prévia é criada por inteligência artificial a partir da sua foto: é uma interpretação artística do seu pet, não uma cópia exata. Detalhes do pelo e marquinhas podem sair simplificados, o lado que a foto não mostra é imaginado pela IA e a escultura sai numa cor só, a do filamento escolhido. Por isso você vê a prévia antes de pedir e pode gerar outra se não gostar.",
+  },
+  {
     question: "A prévia é igual à escultura final?",
     answer:
-      "A prévia é uma representação de como a escultura vai ficar: a peça segue a pose, a cor e o nome que você escolheu, e o lado do pet que a foto não mostra é estimado. Se algo precisar de ajuste antes da impressão, a nossa equipe fala com você.",
+      "A escultura segue a prévia que você aprovou: a pose, o tipo, a cor e o nome. O modelo 3D também é feito com inteligência artificial, a partir da prévia, e a peça é impressa em 3D. Por isso, pequenas diferenças são normais: aparecem as linhas finas das camadas da impressão, a cor pode variar um pouco da tela e detalhes muito finos ficam mais simples nas peças menores. Se algo precisar de ajuste antes da impressão, a nossa equipe fala com você.",
   },
   {
     question: "Quem faz a escultura?",
     answer:
-      "A escultura é impressa em 3D pela nossa própria equipe, a partir do modelo criado com a foto do seu pet.",
+      "A escultura é impressa em 3D pela nossa própria equipe, a partir do modelo criado com a prévia que você aprovou.",
+  },
+  {
+    question: "Posso cancelar ou trocar a escultura?",
+    answer:
+      "Enquanto o pedido não estiver \"Em produção\", você pode cancelar e recebe todo o valor de volta. Como cada escultura é feita sob medida para o seu pet, depois que a produção começa não dá para desistir. Se a peça chegar quebrada, com defeito ou diferente do pedido, nós refazemos sem custo ou devolvemos o valor. As regras completas estão na página \"Trocas e devoluções\".",
   },
   {
     question: "Como é feito o pagamento?",

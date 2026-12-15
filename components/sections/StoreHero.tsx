@@ -103,6 +103,9 @@ export function StoreHero() {
           <p className="mt-6 text-center text-sm font-bold text-ink/85">
             <span aria-hidden="true">⟷ </span>Arraste para ver a foto virar escultura
           </p>
+          {sculpture && (
+            <p className="mt-1 text-center text-xs text-ink-soft">A escultura é uma prévia criada por inteligência artificial a partir da foto.</p>
+          )}
         </div>
       </div>
     </Section>

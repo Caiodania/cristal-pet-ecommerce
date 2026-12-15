@@ -282,8 +282,8 @@ describe("pedido", () => {
     // o preço vem do catálogo (Média = R$ 240,00) e o frete da tabela pelo CEP (Indaiatuba), não do que o navegador mandou
     const local = frete.zones.find((z) => z.id === "local")!.priceCents;
     assert.deepEqual(res.body.order.shipping, { zoneId: "local", label: "Indaiatuba", cents: local });
-    assert.equal(res.body.order.estimateCents, 24000 + local);
-    assert.equal(res.body.order.items[0].unitCents, 24000);
+    assert.equal(res.body.order.estimateCents, 19900 + local);
+    assert.equal(res.body.order.items[0].unitCents, 19900);
     assert.equal(res.body.order.status, "new");
     assert.equal(res.body.order.items[0].poseId, "sentado");
     assert.equal(res.body.order.items[0].petName, "Thor");

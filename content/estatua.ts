@@ -1,6 +1,6 @@
-// Catálogo da escultura 3D. Preços passados pelo cliente em 16/11/2026 (preço por
-// tamanho, igual para qualquer tipo e cor; à vista ou em 6x sem juros). Alturas
-// e preço da Pequena de 08/12/2026: Pequena 10 cm por R$ 149, Média 15 cm e Grande 20 cm.
+// Catálogo da escultura 3D. Preço por tamanho, igual para qualquer tipo e cor, à
+// vista ou em 6x sem juros. Alturas de 08/12/2026 e preços de 14/12/2026 (passados
+// pelo dono): Pequena 10 cm R$ 149, Média 15 cm R$ 199 e Grande 20 cm R$ 240.
 // Nada aqui é inventado: um `null` significa "a definir", a interface mostra
 // "A definir" e o total do carrinho aparece como "A combinar".
 //
@@ -93,7 +93,7 @@ export type Catalog = {
 };
 
 export const catalog: Catalog = {
-  version: "tamanhos-2026-12-08",
+  version: "precos-2026-12-14",
 
   sizes: [
     {
@@ -110,7 +110,7 @@ export const catalog: Catalog = {
       blurb: "Na medida certa para estantes e aparadores.",
       scale: 0.75,
       cm: 15,
-      priceCents: 24000,
+      priceCents: 19900,
     },
     {
       id: "grande",
@@ -118,12 +118,12 @@ export const catalog: Catalog = {
       blurb: "Uma peça de destaque no centro da sala.",
       scale: 1,
       cm: 20,
-      priceCents: 29900,
+      priceCents: 24000,
     },
   ],
 
-  // Até 08/12/2026 as alturas eram 15, 20 e 25 cm (e a Pequena custava R$ 199;
-  // o preço não precisa de histórico: cada item do pedido grava o valor cobrado).
+  // Até 08/12/2026 as alturas eram 15, 20 e 25 cm. Os preços não precisam de
+  // histórico: cada item do pedido grava o valor cobrado.
   previousHeights: [
     {
       versions: ["precos-2026-11-20", "filamentos-2026-11-20", "filamentos-2026-12-02", "filamentos-2026-12-07", "filamentos-2026-12-08"],
@@ -213,7 +213,7 @@ export const passos = [
     number: "02",
     title: "Veja a prévia",
     description:
-      `Geramos a prévia da escultura para você conferir antes de pedir. Cada conta tem ${previewsPerAccount} prévias grátis: não gostou? Gere outra.`,
+      `Uma inteligência artificial cria a prévia da escultura a partir da foto, para você conferir antes de pedir. Cada conta tem ${previewsPerAccount} prévias grátis: não gostou? Gere outra.`,
   },
   {
     number: "03",
