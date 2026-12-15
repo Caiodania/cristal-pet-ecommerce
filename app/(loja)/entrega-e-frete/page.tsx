@@ -121,7 +121,7 @@ export default function EntregaEFretePage() {
               <p>
                 A escultura segue embalada para viajar protegida. Em &quot;Meus pedidos&quot; você acompanha cada etapa:
                 pedido confirmado, em produção, pronto para entrega e entregue. Se o envio tiver código de rastreio, nós
-                mandamos para você pelo WhatsApp.
+                mandamos para você.
               </p>
               <p>
                 O frete é um por pedido, qualquer que seja a quantidade de esculturas, e não tem desconto: a promoção e

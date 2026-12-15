@@ -16,6 +16,7 @@ import {
   type Shipping,
   type VoucherFilter,
 } from "../../lib/loja/tipos";
+import { contactVia } from "../../content/site";
 import { HttpError } from "../http";
 import {
   QuotaExceededError,
@@ -415,7 +416,7 @@ export function createSupabaseStore(url: string, serviceKey: string): Store {
       });
       if (error) {
         if (error.message.includes("generation_conflict")) throw new HttpError(409, "conflict", "Esta prévia já foi iniciada.");
-        if (error.message.includes("budget_exceeded")) throw new HttpError(503, "budget_exceeded", "O limite diário de prévias foi atingido. Fale com a gente pelo WhatsApp.");
+        if (error.message.includes("budget_exceeded")) throw new HttpError(503, "budget_exceeded", `O limite diário de prévias foi atingido. Fale com a gente ${contactVia}.`);
         if (error.message.includes("quota_exceeded")) {
           const [used, limit] = String((error as { details?: string }).details ?? "").split("/").map(Number);
           throw new QuotaExceededError(used || input.accountLimit, limit || input.accountLimit);

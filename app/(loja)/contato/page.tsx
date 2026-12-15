@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { FaClock, FaEnvelope, FaLocationDot, FaWhatsapp } from "react-icons/fa6";
 import { Card } from "@/components/ui/Card";
-import { WhatsAppButton } from "@/components/ui/CtaButtons";
+import { ContactButton } from "@/components/ui/CtaButtons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Accent, Section } from "@/components/ui/Section";
 import { site } from "@/content/site";
-import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { cn } from "@/lib/cn";
+import { buildWhatsAppUrl } from "@/lib/contato";
 
 // Provisório: título e descrição finais de SEO entram na etapa de SEO.
+// Sem WhatsApp da loja (site.whatsapp vazio), o contato é só pelo e-mail.
 export const metadata: Metadata = {
   title: "Contato",
-  description:
-    `Fale com a ${site.shortName} pelo WhatsApp ou e-mail. Atendimento de segunda a sexta, das 8h às 17h, e aos sábados, das 8h às 13h.`,
+  description: `Fale com a ${site.shortName} ${site.whatsapp ? "pelo WhatsApp ou e-mail" : "pelo e-mail"}. Atendimento de segunda a sexta, das 8h às 17h, e aos sábados, das 8h às 13h.`,
   alternates: { canonical: "/contato" },
 };
 
@@ -19,6 +20,7 @@ const linkClass = "inline-flex min-h-11 items-center font-semibold text-navy und
 
 // O formulário de contato (Netlify Forms, com honeypot) entra na etapa de formulários.
 export default function ContatoPage() {
+  const whatsapp = buildWhatsAppUrl();
   return (
     <main id="conteudo">
       <PageHeader
@@ -29,27 +31,28 @@ export default function ContatoPage() {
             Fale com a <Accent>{site.shortName}</Accent>
           </>
         }
-        description={`O jeito mais rápido é o WhatsApp. Atendemos ${site.hoursSentence}.`}
+        description={
+          whatsapp
+            ? `O jeito mais rápido é o WhatsApp. Atendemos ${site.hoursSentence}.`
+            : `Mande um e-mail para a gente. Respondemos ${site.hoursSentence}.`
+        }
       />
       <Section tone="snow" className="pt-6!">
         <div className="flex justify-center">
-          <WhatsAppButton message={site.whatsapp.messages.duvida}>Falar no WhatsApp</WhatsAppButton>
+          <ContactButton message={site.contactMessages.duvida} subject={`Dúvida sobre a escultura (${site.shortName})`} />
         </div>
 
-        <ul className="mx-auto mt-12 grid max-w-4xl gap-5 sm:grid-cols-2">
-          <Card as="li">
-            <FaWhatsapp aria-hidden="true" className="text-3xl text-navy" />
-            <h2 className="mt-3 font-display text-xl font-extrabold">WhatsApp</h2>
-            <a
-              href={buildWhatsAppUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={linkClass}
-            >
-              {site.whatsapp.display}
-              <span className="sr-only"> (abre em nova aba)</span>
-            </a>
-          </Card>
+        <ul className={cn("mx-auto mt-12 grid max-w-4xl gap-5", whatsapp ? "sm:grid-cols-2" : "md:grid-cols-3")}>
+          {whatsapp && site.whatsapp && (
+            <Card as="li">
+              <FaWhatsapp aria-hidden="true" className="text-3xl text-navy" />
+              <h2 className="mt-3 font-display text-xl font-extrabold">WhatsApp</h2>
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                {site.whatsapp.display}
+                <span className="sr-only"> (abre em nova aba)</span>
+              </a>
+            </Card>
+          )}
 
           <Card as="li">
             <FaEnvelope aria-hidden="true" className="text-3xl text-navy" />

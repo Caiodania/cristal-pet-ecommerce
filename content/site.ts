@@ -1,8 +1,11 @@
-// Dados da loja num só lugar: trocar telefone, horário ou texto aqui reflete no
-// cabeçalho, rodapé, WhatsApp e FAQ. Pendências do cliente ficam marcadas com
+// Dados da loja num só lugar: trocar e-mail, horário ou texto aqui reflete no
+// cabeçalho, rodapé, contato e FAQ. Pendências do cliente ficam marcadas com
 // TODO-CLIENTE.
 
 import { portraitsOnSale } from "./quadros";
+
+/** WhatsApp da loja: o número com DDI e DDD (só dígitos) e como ele aparece escrito. */
+export type StoreWhatsApp = { number: string; display: string };
 
 export const site = {
   // Nome e logo: AUmor de Patas (o cliente mandou o logo; fica em assets/marca/).
@@ -13,21 +16,24 @@ export const site = {
   tagline: portraitsOnSale ? "Seu pet em esculturas e quadros" : "Seu pet em escultura 3D",
   locale: "pt-BR",
 
-  whatsapp: {
-    number: "5519971548471",
-    display: "(19) 97154-8471",
-    // Mensagens já escritas na conversa, uma por origem do clique.
-    messages: {
-      escultura: "Olá! Quero fazer uma escultura 3D do meu pet.",
-      quadro: "Olá! Quero fazer um quadro personalizado do meu pet.",
-      duvida: portraitsOnSale
-        ? "Olá! Tenho uma dúvida sobre os quadros e as esculturas do meu pet."
-        : "Olá! Tenho uma dúvida sobre a escultura 3D do meu pet.",
-    },
+  // Sem WhatsApp da loja desde 15/12/2026: o número era o celular pessoal do
+  // Alexandre e ele pediu para tirá-lo do site. O contato fica pelo e-mail.
+  // Se a loja tiver um WhatsApp da empresa, preencha
+  // { number: "55DDNNNNNNNNN", display: "(DD) NNNNN-NNNN" }: os botões de
+  // WhatsApp, o número no rodapé e o botão flutuante voltam sozinhos.
+  whatsapp: null as StoreWhatsApp | null,
+  // Mensagens já escritas na conversa do WhatsApp ou no e-mail, uma por origem do clique.
+  contactMessages: {
+    escultura: "Olá! Quero fazer uma escultura 3D do meu pet.",
+    quadro: "Olá! Quero fazer um quadro personalizado do meu pet.",
+    duvida: portraitsOnSale
+      ? "Olá! Tenho uma dúvida sobre os quadros e as esculturas do meu pet."
+      : "Olá! Tenho uma dúvida sobre a escultura 3D do meu pet.",
   },
-  // TODO-CLIENTE: telefone, e-mail, endereço, horário e redes abaixo ainda são os
-  // da Cristal Pet Móvel (o site anterior). Trocar pelos da AUmor de Patas.
-  email: "cristalpetmovel@gmail.com",
+  // E-mail da empresa, passado pelo Alexandre em 15/12/2026.
+  // TODO-CLIENTE: endereço, horário e redes abaixo ainda são os da Cristal Pet
+  // Móvel (o site anterior). Trocar pelos da AUmor de Patas.
+  email: "aumordepata@gmail.com",
 
   address: {
     street: "Rua México, 311",
@@ -53,6 +59,9 @@ export const site = {
   // TODO-CLIENTE: se a AUmor de Patas tiver um site institucional, o endereço dele
   // para o rodapé apontar.
 } as const;
+
+/** Como falar com a loja, para completar frases: "Fale com a gente pelo e-mail …". */
+export const contactVia = site.whatsapp ? `pelo WhatsApp ${site.whatsapp.display}` : `pelo e-mail ${site.email}`;
 
 /** Menu principal do cabeçalho (desktop) e do menu do celular. */
 export const nav: readonly { label: string; href: string }[] = [

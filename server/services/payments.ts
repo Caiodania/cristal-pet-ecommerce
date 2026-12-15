@@ -13,6 +13,7 @@
 // servidor sempre busca o pagamento no Mercado Pago, com o Access Token, e
 // confere o pedido (external_reference = código do pedido), a moeda e o valor.
 
+import { contactVia } from "../../content/site";
 import { productDetails, productLabel } from "../../lib/loja/produtos";
 import { formatCents } from "../../lib/loja/estimativa";
 import { paymentMethodLabel, type AdminOrderDto, type OrderDto } from "../../lib/loja/tipos";
@@ -30,7 +31,7 @@ const unavailable = () =>
   new HttpError(
     502,
     "payment_unavailable",
-    "Não conseguimos falar com o Mercado Pago agora. Tente de novo em instantes ou fale com a gente pelo WhatsApp.",
+    `Não conseguimos falar com o Mercado Pago agora. Tente de novo em instantes ou fale com a gente ${contactVia}.`,
   );
 
 /** Os itens que aparecem no Mercado Pago (a soma é sempre o total do pedido). */
@@ -86,7 +87,7 @@ const isPublicHttps = (url: string) => {
 export async function startCheckout(ctx: Ctx, code: string, token: string): Promise<{ url: string }> {
   const payments = ctx.payments;
   if (!payments) {
-    throw new HttpError(409, "payments_disabled", "O pagamento pelo site não está ligado. Fale com a gente pelo WhatsApp.");
+    throw new HttpError(409, "payments_disabled", `O pagamento pelo site não está ligado. Fale com a gente ${contactVia}.`);
   }
   let order = await loadCustomerOrder(ctx, code, token);
   // evita cobrar duas vezes: o cliente pode ter pago e o aviso ainda não ter chegado
@@ -105,7 +106,7 @@ export async function startCheckout(ctx: Ctx, code: string, token: string): Prom
     );
   }
   if (!canPay(ctx, order)) {
-    throw new HttpError(409, "cannot_pay", "Este pedido não pode ser pago pelo site. Fale com a gente pelo WhatsApp.");
+    throw new HttpError(409, "cannot_pay", `Este pedido não pode ser pago pelo site. Fale com a gente ${contactVia}.`);
   }
 
   const account = order.userId ? await ctx.store.getProfile(order.userId) : null;

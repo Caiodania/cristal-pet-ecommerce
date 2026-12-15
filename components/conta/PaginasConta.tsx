@@ -3,17 +3,16 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { FaWhatsapp } from "react-icons/fa6";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { CreateButton } from "@/components/ui/CtaButtons";
+import { ContactButton, CreateButton } from "@/components/ui/CtaButtons";
 import { Alert, Loading } from "@/components/ui/Status";
 import { portraitsOnSale } from "@/content/quadros";
 import { site } from "@/content/site";
 import { ApiError } from "@/lib/loja/api";
 import { account, safeNext, useAccount } from "@/lib/loja/conta";
 import { takeNext } from "@/lib/loja/dialogo-conta";
-import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { hasWhatsApp } from "@/lib/contato";
 import { ForgotForm, LoginForm, ResetForm, SignupForm } from "./AuthForms";
 import { LoginPrompt } from "./LoginPrompt";
 import { QuotaMeter } from "./QuotaMeter";
@@ -234,13 +233,13 @@ export function MinhaContaCorpo() {
         {quota && <QuotaMeter quota={quota} className="mt-4" />}
         <div className="mt-5 flex flex-wrap gap-3">
           {noMore ? (
-            <Button
-              href={buildWhatsAppUrl(`Olá! Usei todas as prévias da minha conta (${user.email}) e quero criar mais uma prévia.`)}
+            <ContactButton
               size="md"
-              icon={<FaWhatsapp aria-hidden="true" className="text-xl" />}
+              message={`Olá! Usei todas as prévias da minha conta (${user.email}) e quero criar mais uma prévia.`}
+              subject={`Mais prévias (${site.shortName})`}
             >
-              Pedir mais prévias no WhatsApp
-            </Button>
+              {hasWhatsApp ? "Pedir mais prévias no WhatsApp" : "Pedir mais prévias por e-mail"}
+            </ContactButton>
           ) : (
             <>
             <CreateButton size="md">Criar uma escultura</CreateButton>

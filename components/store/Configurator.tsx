@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/Button";
-import { WhatsAppButton } from "@/components/ui/CtaButtons";
+import { ContactButton } from "@/components/ui/CtaButtons";
 import { TextField } from "@/components/ui/Field";
 import { TiltedOutline } from "@/components/ui/decor";
 import { SculptureIllustration } from "@/components/ui/illustrations";
@@ -15,7 +15,7 @@ import { catalog, previewsPerAccount } from "@/content/estatua";
 import { portraitCatalog, portraitPhotoTips, portraitsOnSale } from "@/content/quadros";
 import { optionImage } from "@/content/opcoes";
 import { promo } from "@/content/promocao";
-import { site } from "@/content/site";
+import { contactVia, site } from "@/content/site";
 import { ApiError, api, fileUrl } from "@/lib/loja/api";
 import { LoginPrompt } from "@/components/conta/LoginPrompt";
 import { QuotaMeter } from "@/components/conta/QuotaMeter";
@@ -57,8 +57,8 @@ type Gen =
       retry: boolean;
       /** A foto não serve: o caminho é trocar de foto. */
       changePhoto?: boolean;
-      /** Cota ou limite do dia: o caminho é o WhatsApp. */
-      whatsapp?: boolean;
+      /** Cota ou limite do dia: o caminho é falar com a loja. */
+      contact?: boolean;
       /** Prévia que falhou (dá para reiniciar a mesma). */
       previewId?: string;
     };
@@ -96,7 +96,7 @@ const sameOptions = (a: ItemConfig, b: ItemConfig) => {
 function describeError(error: unknown): Extract<Gen, { phase: "error" }> {
   if (error instanceof ApiError) {
     if (error.code === "quota_exceeded" || error.code === "budget_exceeded") {
-      return { phase: "error", message: error.message, retry: false, whatsapp: true };
+      return { phase: "error", message: error.message, retry: false, contact: true };
     }
     return { phase: "error", message: error.message, retry: true };
   }
@@ -111,7 +111,8 @@ function describeError(error: unknown): Extract<Gen, { phase: "error" }> {
 export function Configurator({ productType = "escultura" }: { productType?: "escultura" | "quadro" }) {
   const isPortrait = productType === "quadro";
   const saveKey = isPortrait ? "cp:quadro-config:v1" : "cp:config:v1";
-  const contactMessage = isPortrait ? "Olá! Quero saber mais sobre um quadro personalizado do meu pet." : site.whatsapp.messages.escultura;
+  const contactMessage = isPortrait ? "Olá! Quero saber mais sobre um quadro personalizado do meu pet." : site.contactMessages.escultura;
+  const contactSubject = `${isPortrait ? "Quadro" : "Mais prévias"} (${site.shortName})`;
   const params = useSearchParams();
   const config = useConfig();
   const cart = useCart();
@@ -530,11 +531,9 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
               {user && quota && <QuotaMeter quota={quota} className="rounded-soft bg-gold-mist p-4" />}
               {outOfPreviews && (
                 <div className="grid gap-3">
-                  <Alert>Você já usou todas as prévias da sua conta. Fale com a gente pelo WhatsApp que a gente ajuda você.</Alert>
+                  <Alert>Você já usou todas as prévias da sua conta. Fale com a gente {contactVia} que a gente ajuda você.</Alert>
                   <div>
-                    <WhatsAppButton size="md" message={contactMessage}>
-                      Falar no WhatsApp
-                    </WhatsAppButton>
+                    <ContactButton size="md" message={contactMessage} subject={contactSubject} />
                   </div>
                 </div>
               )}
@@ -572,11 +571,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                         Escolher outra foto
                       </Button>
                     )}
-                    {gen.whatsapp && (
-                      <WhatsAppButton size="md" message={contactMessage}>
-                        Falar no WhatsApp
-                      </WhatsAppButton>
-                    )}
+                    {gen.contact && <ContactButton size="md" message={contactMessage} subject={contactSubject} />}
                   </div>
                 </div>
               )}
@@ -636,7 +631,7 @@ export function Configurator({ productType = "escultura" }: { productType?: "esc
                     ? "Conta do dono: gere quantas prévias quiser."
                     : quota.remaining > 0
                     ? `Você ainda pode gerar ${quota.remaining} ${quota.remaining === 1 ? "prévia" : "prévias"} nesta conta.`
-                    : "Você usou todas as prévias da sua conta. Fale com a gente no WhatsApp que a gente ajuda você."}
+                    : `Você usou todas as prévias da sua conta. Fale com a gente ${contactVia} que a gente ajuda você.`}
                 </p>
               )}
 

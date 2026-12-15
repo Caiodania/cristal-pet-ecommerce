@@ -2,6 +2,7 @@
 // Storage antes de responder ao navegador. Nenhum job ou imagem fica em RAM
 // entre chamadas da Netlify. Contrato REST oficial: docs/nano-banana.md.
 import { randomUUID } from "node:crypto";
+import { contactVia } from "../../content/site";
 import type { ServerConfig } from "../env";
 import { sniffImage } from "../validate";
 import type { Failure, ImageProvider, ImageSubmission, SourceImage, StyleReference } from "./types";
@@ -129,7 +130,7 @@ export function createNanoBananaProvider(config: ServerConfig, fetcher: typeof f
           // Nunca repassa a resposta bruta, URLs, chaves ou detalhes internos ao cliente.
           if (response.status === 429) return done(failure("provider_busy", "A geração está ocupada. Aguarde um pouco e tente novamente."));
           if ([400, 401, 403, 404].includes(response.status)) {
-            return done(failure("provider_unavailable", "A geração está temporariamente indisponível. Fale com a loja pelo WhatsApp."));
+            return done(failure("provider_unavailable", `A geração está temporariamente indisponível. Fale com a loja ${contactVia}.`));
           }
           return done(failure("provider_error", "Não foi possível gerar a prévia agora. Tente novamente mais tarde."));
         }

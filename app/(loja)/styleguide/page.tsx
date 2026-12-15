@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FaWhatsapp } from "react-icons/fa6";
+import { FaEnvelope, FaWhatsapp } from "react-icons/fa6";
 import { Accordion } from "@/components/ui/Accordion";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -7,7 +7,7 @@ import { ArrowRightIcon } from "@/components/ui/icons";
 import { LightboxGallery } from "@/components/ui/LightboxGallery";
 import { Accent, Section, SectionHeader } from "@/components/ui/Section";
 import { exemplos } from "@/content/exemplos";
-import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { contactUrl, hasWhatsApp } from "@/lib/contato";
 import { contrastRatio, wcagLevel } from "@/lib/contrast";
 import { palette, type PaletteName } from "@/lib/palette";
 
@@ -270,11 +270,11 @@ export default function StyleGuide() {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Button
-              href={buildWhatsAppUrl("Olá! Tenho uma dúvida sobre as esculturas 3D.")}
+              href={contactUrl("Olá! Tenho uma dúvida sobre as esculturas 3D.")}
               size="lg"
-              icon={<FaWhatsapp aria-hidden="true" className="text-xl" />}
+              icon={hasWhatsApp ? <FaWhatsapp aria-hidden="true" className="text-xl" /> : <FaEnvelope aria-hidden="true" className="text-lg" />}
             >
-              Falar no WhatsApp
+              {hasWhatsApp ? "Falar no WhatsApp" : "Mandar um e-mail"}
             </Button>
             <Button
               href="/personalizar"

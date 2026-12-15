@@ -1,10 +1,10 @@
 import { Accordion } from "@/components/ui/Accordion";
-import { WhatsAppButton } from "@/components/ui/CtaButtons";
+import { ContactButton } from "@/components/ui/CtaButtons";
 import { Accent, Section, SectionHeader } from "@/components/ui/Section";
 import { faq } from "@/content/faq";
 import { site } from "@/content/site";
 
-/** Perguntas frequentes em acordeão nativo, com o WhatsApp para quem não achou a resposta. */
+/** Perguntas frequentes em acordeão nativo, com o contato da loja para quem não achou a resposta. */
 export function FaqSection({ tone = "snow", wave }: { tone?: "snow" | "pearl"; wave?: "snow" | "pearl" | "silver" | "navy" }) {
   return (
     <Section id="faq" tone={tone} wave={wave} labelledBy="faq-titulo">
@@ -20,14 +20,9 @@ export function FaqSection({ tone = "snow", wave }: { tone?: "snow" | "pearl"; w
       <Accordion items={faq} name="faq" className="mx-auto mt-10 max-w-3xl" />
       <div className="mt-10 text-center">
         <p className="text-ink-soft">Não encontrou o que procurava?</p>
-        <WhatsAppButton
-          variant="secondary"
-          size="md"
-          message={site.whatsapp.messages.duvida}
-          className="mt-4"
-        >
+        <ContactButton variant="secondary" size="md" message={site.contactMessages.duvida} subject={`Dúvida (${site.shortName})`} className="mt-4">
           Fale com a gente
-        </WhatsAppButton>
+        </ContactButton>
       </div>
     </Section>
   );

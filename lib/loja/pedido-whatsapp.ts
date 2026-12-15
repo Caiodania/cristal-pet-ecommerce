@@ -1,9 +1,9 @@
-// Mensagens de WhatsApp do pedido. O texto é a "nota de pedido" que chega ao
-// dono: precisa trazer o essencial mesmo se o link do site não abrir.
+// Mensagens do pedido para a loja (WhatsApp, ou e-mail quando a loja está sem
+// WhatsApp). O texto é a "nota de pedido" que chega ao dono: precisa trazer o
+// essencial mesmo se o link do site não abrir.
 
 import { catalog } from "../../content/estatua";
-import { site } from "../../content/site";
-import { buildWhatsAppUrl } from "../whatsapp";
+import { buildWhatsAppUrl, contactUrl } from "../contato";
 import { formatCents, formatInstallments } from "./estimativa";
 import type { ItemConfig, Shipping } from "./tipos";
 import { isVoucherGift, productDetails, productLabel } from "./produtos";
@@ -55,7 +55,7 @@ export function orderMessage(input: {
 
 /**
  * Plano B: o servidor não respondeu e o pedido NÃO foi gravado. O cliente
- * ainda consegue fechar pelo WhatsApp e manda a foto por lá.
+ * ainda consegue fechar com a loja (WhatsApp ou e-mail) e manda a foto por lá.
  */
 export function fallbackMessage(items: ItemConfig[], voucherCode?: string): string {
   return [
@@ -68,7 +68,8 @@ export function fallbackMessage(items: ItemConfig[], voucherCode?: string): stri
   ].join("\n");
 }
 
+/** O pedido pelo WhatsApp da loja; null se a loja está sem WhatsApp. */
 export const whatsappUrl = (message: string) => buildWhatsAppUrl(message);
-export const supportUrl = () => buildWhatsAppUrl(site.whatsapp.messages.duvida);
+/** Dúvida sobre um pedido: WhatsApp da loja ou e-mail. */
 export const orderSupportUrl = (code: string) =>
-  buildWhatsAppUrl(`Olá! Tenho uma dúvida sobre o meu pedido ${code}.`);
+  contactUrl(`Olá! Tenho uma dúvida sobre o meu pedido ${code}.`, `Pedido ${code}`);

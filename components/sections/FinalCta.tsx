@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { FaWandMagicSparkles } from "react-icons/fa6";
-import { CreateButton, WhatsAppButton } from "@/components/ui/CtaButtons";
+import { ContactButton, CreateButton } from "@/components/ui/CtaButtons";
 import { Bubbles, TiltedOutline } from "@/components/ui/decor";
 import { Section } from "@/components/ui/Section";
 import { exemplos } from "@/content/exemplos";
@@ -36,9 +36,9 @@ export function FinalCta() {
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4 lg:justify-start">
             <CreateButton className="btn-sheen-loop" />
-            <WhatsAppButton variant="secondary" message={site.whatsapp.messages.duvida}>
+            <ContactButton variant="secondary" message={site.contactMessages.duvida} subject={`Dúvida (${site.shortName})`}>
               Tirar uma dúvida
-            </WhatsAppButton>
+            </ContactButton>
           </div>
         </div>
 

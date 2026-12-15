@@ -2,6 +2,7 @@
 // somem quando o processo reinicia; em produção use o Supabase (a configuração
 // recusa subir em produção com este).
 
+import { contactVia } from "../../content/site";
 import { isVoucherGift } from "../../lib/loja/produtos";
 import { ORDER_STATUSES, VOUCHER_FILTERS, type OrderStatus, type VoucherFilter } from "../../lib/loja/tipos";
 import { uuid } from "../crypto";
@@ -208,7 +209,7 @@ export function createMemoryStore(now: () => Date = () => new Date()): Store {
       // Tentativas antigas passam a pertencer à janela atual de forma conservadora.
       const carried = recent(record) ? 0 : record.imageCostCents + record.modelCostCents;
       if (input.dailyBudgetCents > 0 && spent + carried + input.estimatedCostCents > input.dailyBudgetCents) {
-        throw new HttpError(503, "budget_exceeded", "O limite diário de prévias foi atingido. Fale com a gente pelo WhatsApp.");
+        throw new HttpError(503, "budget_exceeded", `O limite diário de prévias foi atingido. Fale com a gente ${contactVia}.`);
       }
       Object.assign(record, {
         status: "generating", imageProvider: input.provider, imageJobId: undefined,

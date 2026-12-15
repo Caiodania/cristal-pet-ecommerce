@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { WhatsAppButton } from "@/components/ui/CtaButtons";
+import { ContactButton } from "@/components/ui/CtaButtons";
 import { TodoTag } from "@/components/ui/Placeholder";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { site } from "@/content/site";
 import { cn } from "@/lib/cn";
+import { buildWhatsAppUrl } from "@/lib/contato";
 
 export type LegalSection = {
   /** Âncora da seção (os links "Saiba mais" apontam para cá, ex.: /termos-de-uso#ia). */
@@ -43,13 +44,20 @@ export function StoreIdentity() {
 
 /** Os canais de contato, no meio do texto. */
 export function ContactChannels() {
+  const whatsapp = buildWhatsAppUrl();
   return (
     <>
-      pelo e-mail <a href={`mailto:${site.email}`}>{site.email}</a> ou pelo WhatsApp{" "}
-      <a href={`https://wa.me/${site.whatsapp.number}`} target="_blank" rel="noopener noreferrer">
-        {site.whatsapp.display}
-        <span className="sr-only"> (abre em nova aba)</span>
-      </a>
+      pelo e-mail <a href={`mailto:${site.email}`}>{site.email}</a>
+      {whatsapp && site.whatsapp && (
+        <>
+          {" "}
+          ou pelo WhatsApp{" "}
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer">
+            {site.whatsapp.display}
+            <span className="sr-only"> (abre em nova aba)</span>
+          </a>
+        </>
+      )}
     </>
   );
 }
@@ -113,16 +121,16 @@ export function LegalPage({
 
           <div className="mt-12 rounded-card bg-pearl p-6">
             <p className="font-display text-xl font-extrabold">Ficou alguma dúvida?</p>
-            <p className="mt-2 text-ink-soft">
-              Fale com a gente, {site.hoursSentence}. Pelo e-mail{" "}
-              <a href={`mailto:${site.email}`} className="font-semibold text-pink-deep underline underline-offset-4">
-                {site.email}
-              </a>{" "}
-              ou pelo WhatsApp:
+            <p className="mt-2 text-ink-soft [&_a]:break-all [&_a]:font-semibold [&_a]:text-pink-deep [&_a]:underline [&_a]:underline-offset-4">
+              Fale com a gente <ContactChannels />. Respondemos {site.hoursSentence}.
             </p>
-            <WhatsAppButton variant="secondary" size="md" message={site.whatsapp.messages.duvida} className="mt-4">
-              Falar no WhatsApp
-            </WhatsAppButton>
+            <ContactButton
+              variant="secondary"
+              size="md"
+              message={site.contactMessages.duvida}
+              subject={`Dúvida sobre ${title.toLowerCase()} (${site.shortName})`}
+              className="mt-4"
+            />
           </div>
         </div>
       </Section>

@@ -1,7 +1,7 @@
 import { FaWhatsapp } from "react-icons/fa6";
 import { site } from "@/content/site";
 import { cn } from "@/lib/cn";
-import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { buildWhatsAppUrl } from "@/lib/contato";
 
 type WhatsAppFloatProps = {
   /** Mensagem já escrita na conversa. */
@@ -14,16 +14,19 @@ type WhatsAppFloatProps = {
  * Botão fixo de WhatsApp. Ícone verde sobre fundo escuro (8,8:1): o branco
  * sobre o verde do WhatsApp daria só 2:1 e reprovaria. No celular fica só o
  * ícone; a partir de `sm` aparece o texto. O anel pulsante só roda se o
- * visitante não pediu para reduzir movimento.
+ * visitante não pediu para reduzir movimento. Sem WhatsApp da loja
+ * (`site.whatsapp` vazio), o botão não aparece.
  */
 export function WhatsAppFloat({
-  message = site.whatsapp.messages.duvida,
+  message = site.contactMessages.duvida,
   label = "Falar no WhatsApp",
   className,
 }: WhatsAppFloatProps) {
+  const href = buildWhatsAppUrl(message);
+  if (!href) return null;
   return (
     <a
-      href={buildWhatsAppUrl(message)}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`${label} (abre em nova aba)`}

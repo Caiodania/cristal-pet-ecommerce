@@ -1,8 +1,8 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
-import { FaRegImage, FaWhatsapp } from "react-icons/fa6";
+import { FaRegEnvelope, FaRegImage, FaWhatsapp } from "react-icons/fa6";
 import { portraitsOnSale } from "@/content/quadros";
 import { site } from "@/content/site";
-import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { buildWhatsAppUrl } from "@/lib/contato";
 import { BagIcon, CubeIcon, ReceiptIcon } from "@/components/ui/icons";
 import { CartBadge } from "./CartLink";
 import { NavLink } from "./NavLink";
@@ -28,10 +28,12 @@ const activeClass =
   "text-pink-deep after:absolute after:inset-x-5 after:top-0 after:h-0.5 after:rounded-full after:bg-pink-deep";
 
 /**
- * Barra de abas fixa no rodapé, só no celular. "Ajuda" abre o WhatsApp, então
- * o botão flutuante fica escondido no celular.
+ * Barra de abas fixa no rodapé, só no celular. "Ajuda" abre o WhatsApp da loja
+ * (por isso o botão flutuante fica escondido no celular); sem WhatsApp, a aba
+ * "Contato" leva à página de contato.
  */
 export function MobileTabBar() {
+  const whatsapp = buildWhatsAppUrl(site.contactMessages.duvida);
   return (
     <nav
       aria-label="Atalhos"
@@ -47,16 +49,18 @@ export function MobileTabBar() {
           </li>
         ))}
         <li className="flex flex-1">
-          <a
-            href={buildWhatsAppUrl(site.whatsapp.messages.duvida)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={itemClass}
-          >
-            <FaWhatsapp aria-hidden="true" className="text-2xl" />
-            Ajuda
-            <span className="sr-only"> pelo WhatsApp (abre em nova aba)</span>
-          </a>
+          {whatsapp ? (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={itemClass}>
+              <FaWhatsapp aria-hidden="true" className="text-2xl" />
+              Ajuda
+              <span className="sr-only"> pelo WhatsApp (abre em nova aba)</span>
+            </a>
+          ) : (
+            <NavLink href="/contato" className={itemClass} activeClassName={activeClass}>
+              <FaRegEnvelope aria-hidden="true" className="text-2xl" />
+              Contato
+            </NavLink>
+          )}
         </li>
         <li className="flex flex-1">
           <NavLink href="/carrinho" className={itemClass} activeClassName={activeClass}>

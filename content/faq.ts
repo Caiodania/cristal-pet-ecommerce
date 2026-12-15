@@ -10,7 +10,7 @@ import { formatCents } from "../lib/loja/estimativa";
 import { shippingZones } from "../lib/loja/frete";
 import { catalog, previewsPerAccount } from "./estatua";
 import { promo } from "./promocao";
-import { site } from "./site";
+import { contactVia, site } from "./site";
 
 /** "Pequena (10 cm), R$ 149,00; Média (15 cm), R$ 199,00 e Grande (20 cm), R$ 240,00" */
 const sizesAndPrices = catalog.sizes
@@ -84,7 +84,7 @@ export const faq: FaqItem[] = [
   },
   {
     question: "Preciso criar conta? Quantas prévias posso gerar?",
-    answer: `Você navega pelo site sem conta. Para gerar a prévia, cria uma conta grátis, com e-mail e senha. Cada conta pode gerar até ${previewsPerAccount} prévias sem pagar nada: se não gostar do resultado, gera outra. Precisa de mais? É só falar com a gente pelo WhatsApp. Só pede a escultura quem gostar.`,
+    answer: `Você navega pelo site sem conta. Para gerar a prévia, cria uma conta grátis, com e-mail e senha. Cada conta pode gerar até ${previewsPerAccount} prévias sem pagar nada: se não gostar do resultado, gera outra. Precisa de mais? É só falar com a gente ${contactVia}. Só pede a escultura quem gostar.`,
   },
   {
     question: "O que acontece com a foto do meu pet?",
@@ -93,6 +93,6 @@ export const faq: FaqItem[] = [
   },
   {
     question: "Como acompanho o meu pedido?",
-    answer: `Em "Meus pedidos", na sua conta, você vê todos os pedidos e o andamento de cada um, em qualquer aparelho. Se tiver alguma dúvida, fale com a gente pelo WhatsApp ${site.whatsapp.display}, ${site.hoursSentence}.`,
+    answer: `Em "Meus pedidos", na sua conta, você vê todos os pedidos e o andamento de cada um, em qualquer aparelho. Se tiver alguma dúvida, fale com a gente ${contactVia}, ${site.hoursSentence}.`,
   },
 ];

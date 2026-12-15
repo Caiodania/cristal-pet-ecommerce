@@ -47,8 +47,8 @@ describe("validate", () => {
   });
 
   it("telefone (WhatsApp): só dígitos, 10 a 13; é obrigatório", () => {
-    assert.equal(parsePhone("(19) 97154-8471"), "19971548471");
-    assert.equal(parsePhone("+55 19 97154-8471"), "5519971548471");
+    assert.equal(parsePhone("(19) 99999-1234"), "19999991234");
+    assert.equal(parsePhone("+55 19 99999-1234"), "5519999991234");
     assert.throws(() => parsePhone(""), /WhatsApp/);
     assert.throws(() => parsePhone(undefined), /WhatsApp/);
     assert.throws(() => parsePhone("12345"));

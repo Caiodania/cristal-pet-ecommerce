@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ContactButton } from "@/components/ui/CtaButtons";
 import { CheckboxField, TextAreaField, TextField } from "@/components/ui/Field";
 import { Alert, Loading } from "@/components/ui/Status";
 import { ArrowRightIcon, TrashIcon } from "@/components/ui/icons";
@@ -19,6 +20,8 @@ import { fallbackMessage, orderMessage, whatsappUrl } from "@/lib/loja/pedido-wh
 import type { OrderDto, VoucherCheckDto } from "@/lib/loja/tipos";
 import { promo } from "@/content/promocao";
 import { portraitsOnSale } from "@/content/quadros";
+import { site } from "@/content/site";
+import { hasWhatsApp } from "@/lib/contato";
 import { PromoNudge } from "./PromoNudge";
 import { PayButton } from "./PayButton";
 import { aiAcknowledgement, aiTermsHref } from "@/content/ia";
@@ -192,18 +195,24 @@ function Sent({ order, token, payError }: { order: OrderDto; token: string; item
     );
   }
 
-  // sem pagamento pelo site (desligado na loja ou valor a combinar): o plano B é o WhatsApp
+  // sem pagamento pelo site (desligado na loja ou valor a combinar): o plano B é o
+  // WhatsApp da loja; sem ele, o dono vê o pedido no painel e fala com o cliente
+  const sendUrl = whatsappUrl(message);
   return (
     <div className="mx-auto grid max-w-2xl gap-6 text-center">
       {header}
       <p className="text-lead text-ink-soft">
-        Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp. Lá combinamos o pagamento com você.
+        {sendUrl
+          ? "Falta só um passo: toque no botão abaixo e envie o pedido pelo WhatsApp. Lá combinamos o pagamento com você."
+          : "Recebemos o seu pedido. Vamos falar com você pelo celular que você informou, ou pelo e-mail da sua conta, para combinar o pagamento."}
       </p>
       <div className="flex flex-wrap justify-center gap-3">
-        <Button href={whatsappUrl(message)} size="lg">
-          Enviar o pedido pelo WhatsApp
-        </Button>
-        <Button href={`/pedido?c=${order.code}&t=${token}`} variant="secondary" size="lg">
+        {sendUrl && (
+          <Button href={sendUrl} size="lg">
+            Enviar o pedido pelo WhatsApp
+          </Button>
+        )}
+        <Button href={`/pedido?c=${order.code}&t=${token}`} variant={sendUrl ? "secondary" : "primary"} size="lg">
           Ver o pedido
         </Button>
       </div>
@@ -519,10 +528,10 @@ export function CartView() {
             {ownerFree
               ? "Conta do dono: o pedido entra direto como Confirmado, sem pagamento."
               : grandTotal === null
-              ? "O valor final e o pagamento são combinados com você no WhatsApp."
+              ? "O valor final e o pagamento são combinados com você depois do pedido."
               : payNow
                 ? `${waitingCep ? "O frete aparece quando você digitar o CEP. " : ""}Pague pelo Mercado Pago: à vista no Pix${installments ? ` ou ${installments} no cartão` : " ou no cartão"}.`
-                : `${installments ? `À vista ou ${installments}. ` : ""}A forma de pagamento é combinada com você no WhatsApp.`}
+                : `${installments ? `À vista ou ${installments}. ` : ""}A forma de pagamento é combinada com você depois do pedido.`}
           </p>
         </div>
 
@@ -622,13 +631,14 @@ export function CartView() {
           <div className="grid gap-3">
             <Alert>{failure.message}</Alert>
             {failure.offerFallback && (
-              <Button
-                href={whatsappUrl(fallbackMessage(cart.items.map((i) => i.options), voucher?.code))}
+              <ContactButton
                 variant="secondary"
                 size="md"
+                message={fallbackMessage(cart.items.map((i) => i.options), voucher?.code)}
+                subject={`Pedido pelo site (${site.shortName})`}
               >
-                Enviar só pelo WhatsApp
-              </Button>
+                {hasWhatsApp ? "Enviar só pelo WhatsApp" : "Enviar o pedido por e-mail"}
+              </ContactButton>
             )}
           </div>
         )}

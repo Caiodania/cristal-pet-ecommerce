@@ -280,14 +280,14 @@ export function OrderView() {
         </div>
         <p className="-mt-4 text-sm text-ink-soft">
           {o.estimateCents === null
-            ? "O valor final é combinado com você no WhatsApp."
+            ? "O valor final é combinado com você depois do pedido."
             : o.estimateCents === 0
               ? "Presente do voucher: não há nada a pagar."
               : paidOnline
                 ? `Pago pelo Mercado Pago${o.shipping ? ", com o frete" : ""}.`
                 : o.canPay || o.payment
                   ? `Pague pelo Mercado Pago: à vista no Pix${formatInstallments(o.estimateCents) ? ` ou ${formatInstallments(o.estimateCents)} no cartão` : " ou no cartão"}.`
-                  : `${formatInstallments(o.estimateCents) ? `À vista ou ${formatInstallments(o.estimateCents)}. ` : ""}A forma de pagamento é combinada com você no WhatsApp.`}
+                  : `${formatInstallments(o.estimateCents) ? `À vista ou ${formatInstallments(o.estimateCents)}. ` : ""}A forma de pagamento é combinada com você depois do pedido.`}
         </p>
       </div>
 
@@ -401,7 +401,7 @@ export function MyOrders() {
       {!user && (
         <LoginPrompt
           title="Entre para ver os seus pedidos"
-          text="Os pedidos ficam na sua conta e aparecem em qualquer aparelho. Se você tem o link de um pedido (o que enviamos no WhatsApp), ele abre direto, sem login."
+          text="Os pedidos ficam na sua conta e aparecem em qualquer aparelho. Se você tem o link de um pedido (o que enviamos para você), ele abre direto, sem login."
           className="mx-auto w-full max-w-2xl"
         />
       )}

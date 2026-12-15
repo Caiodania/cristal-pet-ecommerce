@@ -24,7 +24,7 @@ export default function LojaLayout({ children }: { children: React.ReactNode }) 
       <MobileTabBar />
       {/* "Entrar / Criar conta" abre aqui, de qualquer página, sem tirar a pessoa de onde está */}
       <AuthDialogHost />
-      {/* no celular, "Ajuda" da barra de abas já abre o WhatsApp */}
+      {/* só com WhatsApp da loja; no celular, a barra de abas já leva ao contato */}
       <WhatsAppFloat className="max-md:hidden" />
     </div>
   );

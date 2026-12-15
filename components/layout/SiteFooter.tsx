@@ -5,7 +5,7 @@ import { Bubbles } from "@/components/ui/decor";
 import { images } from "@/content/images";
 import { portraitsOnSale } from "@/content/quadros";
 import { legalLinks, nav, site } from "@/content/site";
-import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { buildWhatsAppUrl } from "@/lib/contato";
 
 const shop = [
   { label: "Criar minha escultura", href: "/personalizar" },
@@ -27,6 +27,7 @@ const socialClass =
  * azul marinho com o copyright. Horário real, nunca "24h".
  */
 export function SiteFooter() {
+  const whatsapp = buildWhatsAppUrl(site.contactMessages.duvida);
   return (
     <footer>
       <div data-surface="gold" className="relative overflow-hidden bg-gold-sheen text-ink">
@@ -78,18 +79,15 @@ export function SiteFooter() {
           <div>
             <h2 className="font-display text-lg font-extrabold">Atendimento</h2>
             <ul className="mt-3 grid gap-1">
-              <li>
-                <a
-                  href={buildWhatsAppUrl(site.whatsapp.messages.duvida)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${linkClass} gap-2`}
-                >
-                  <FaWhatsapp aria-hidden="true" className="text-xl" />
-                  {site.whatsapp.display}
-                  <span className="sr-only"> (abre em nova aba)</span>
-                </a>
-              </li>
+              {whatsapp && site.whatsapp && (
+                <li>
+                  <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`${linkClass} gap-2`}>
+                    <FaWhatsapp aria-hidden="true" className="text-xl" />
+                    {site.whatsapp.display}
+                    <span className="sr-only"> (abre em nova aba)</span>
+                  </a>
+                </li>
+              )}
               <li>
                 <a href={`mailto:${site.email}`} className={linkClass}>
                   {site.email}

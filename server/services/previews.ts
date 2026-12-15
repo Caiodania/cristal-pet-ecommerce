@@ -12,6 +12,7 @@
 
 import { catalog } from "../../content/estatua";
 import { portraitCatalog } from "../../content/quadros";
+import { contactVia } from "../../content/site";
 import { colorOf, retiredColor, retiredColorMessage } from "../../lib/loja/produtos";
 import type { PreviewDto } from "../../lib/loja/tipos";
 import { randomToken, sha256Hex } from "../crypto";
@@ -62,7 +63,7 @@ async function enforceQuotas(ctx: Ctx, ipHash: string, user: ProfileRecord): Pro
   const since = new Date(ctx.now().getTime() - DAY_MS);
   const perIp = await ctx.store.countPreviews({ ipHash, since });
   if (perIp >= ctx.config.previewsPerDayPerIp) {
-    throw new HttpError(429, "quota_exceeded", "Muitas prévias desta rede hoje. Tente amanhã ou fale com a gente pelo WhatsApp.");
+    throw new HttpError(429, "quota_exceeded", `Muitas prévias desta rede hoje. Tente amanhã ou fale com a gente ${contactVia}.`);
   }
   if (ctx.config.dailyBudgetCents > 0) {
     const spent = await ctx.store.sumCosts(since);
@@ -70,17 +71,17 @@ async function enforceQuotas(ctx: Ctx, ipHash: string, user: ProfileRecord): Pro
       throw new HttpError(
         503,
         "budget_exceeded",
-        "O limite diário de prévias da loja foi atingido. Fale com a gente pelo WhatsApp que ajudamos você.",
+        `O limite diário de prévias da loja foi atingido. Fale com a gente ${contactVia} que ajudamos você.`,
       );
     }
   }
 }
 
-/** A conta já usou todas as prévias: a mensagem manda para o WhatsApp, onde o dono pode liberar mais. */
+/** A conta já usou todas as prévias: a mensagem manda falar com a loja, onde o dono pode liberar mais. */
 const quotaMessage = (limit: number) =>
   limit === 1
-    ? "Você já usou a prévia da sua conta. Fale com a gente pelo WhatsApp que a gente ajuda você."
-    : `Você já usou as ${limit} prévias da sua conta. Fale com a gente pelo WhatsApp que a gente ajuda você.`;
+    ? `Você já usou a prévia da sua conta. Fale com a gente ${contactVia} que a gente ajuda você.`
+    : `Você já usou as ${limit} prévias da sua conta. Fale com a gente ${contactVia} que a gente ajuda você.`;
 
 /**
  * O hash da rede gravado na prévia. O do dono leva um prefixo: as prévias dele
@@ -284,7 +285,7 @@ export async function startPreview(ctx: Ctx, publicId: string, user: ProfileReco
     // Mantém o custo reservado: o provedor pode ter cobrado antes de perder a conexão.
     const failed = await ctx.store.updatePreview(publicId, {
       status: "failed", errorCode: "provider_error",
-      errorMessage: "Não foi possível concluir a prévia. Tente novamente ou fale com a gente pelo WhatsApp.",
+      errorMessage: `Não foi possível concluir a prévia. Tente novamente ou fale com a gente ${contactVia}.`,
     });
     return previewDto(ctx, failed);
   }

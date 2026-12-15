@@ -115,7 +115,7 @@ describe("prévia (foto → imagem da escultura)", () => {
     assert.equal(third.status, 403);
     assert.equal(third.body.error.code, "quota_exceeded");
     assert.match(third.body.error.message, /2 prévias/);
-    assert.match(third.body.error.message, /WhatsApp/);
+    assert.match(third.body.error.message, /Fale com a gente pelo e-mail aumordepata@gmail\.com/);
     // outra conta tem a sua própria cota
     const other = await call(ctx, "POST", "/api/previews", { as: "bia@exemplo.com", json: { options: OPTIONS } });
     assert.equal(other.status, 201);
@@ -192,7 +192,7 @@ describe("prévia (foto → imagem da escultura)", () => {
     const res = await call(ctx, "POST", "/api/previews", { json: { options: OPTIONS } });
     assert.equal(res.status, 503);
     assert.equal(res.body.error.code, "budget_exceeded");
-    assert.match(res.body.error.message, /WhatsApp/);
+    assert.match(res.body.error.message, /Fale com a gente pelo e-mail aumordepata@gmail\.com/);
   });
 
   it("falha do provedor: avisa e permite tentar de novo", async () => {
